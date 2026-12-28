@@ -88,3 +88,27 @@ context_tokens = 128000
 status = "available"
 default = true
 notes = "Not verified live (no OpenAI key yet). Pricing intentionally unset: cost is reported as null until configured."
+
+# ---------------------------------------------------------------- embeddings (retrieval for the tutor)
+
+[[models]]
+id = "ollama/qwen3-embedding-0.6b"
+provider = "ollama"
+model = "qwen3-embedding:0.6b"
+capabilities = ["embeddings"]
+languages = ["ar", "en"]
+context_tokens = 8192
+status = "available"
+default = true
+options = { dims = 1024 }
+notes = "Verified 2026-12-28: cross-lingual AR/EN retrieval (Arabic question -> English passage 0.62 cosine; off-topic 0.22). Pull: ollama pull qwen3-embedding:0.6b"
+
+[[models]]
+id = "openai/text-embedding-3-small"
+provider = "openai"
+model = "text-embedding-3-small"
+capabilities = ["embeddings"]
+languages = ["ar", "en"]
+context_tokens = 8191
+status = "available"
+notes = "Not verified live (no OpenAI key yet)."

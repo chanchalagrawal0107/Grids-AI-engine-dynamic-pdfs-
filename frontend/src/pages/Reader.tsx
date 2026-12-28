@@ -2,11 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { getDocument, getProgress, learnerId, listSections, putProgress, type DocDetail, type Progress, type Section } from "../api";
 import SectionModal, { KIND_ICON } from "../components/Activities";
 import Hala from "../components/Hala";
+import TutorChat from "../components/TutorChat";
 import { useI18n, type MsgKey } from "../i18n";
 import { Karaoke, useSpeech } from "../speech";
 
 // Recording 1: the interactive book for children.
-export default function Reader({ docId, startPage, openSection }: { docId: string; startPage?: number; openSection?: string }) {
+export default function Reader({ docId, startPage, openSection, ask }: { docId: string; startPage?: number; openSection?: string; ask?: string }) {
   const { t } = useI18n();
   const speech = useSpeech();
   const learner = useMemo(learnerId, []);
@@ -16,6 +17,7 @@ export default function Reader({ docId, startPage, openSection }: { docId: strin
   const [open, setOpen] = useState<Section | null>(null);
   const [rate, setRate] = useState(1);
   const [bubble, setBubble] = useState<string | null>(null);
+  const [chat, setChat] = useState(Boolean(ask));  // shareable link: #/books/<id>/read/<page>/ask/<question>
 
   useEffect(() => {
     getDocument(docId).then(setDoc);
@@ -130,6 +132,7 @@ export default function Reader({ docId, startPage, openSection }: { docId: strin
             ))}
             {onSpread.length === 0 && <li className="muted small">{t("noSections")}</li>}
           </ul>
+          <button className="btn talk-btn" onClick={() => (speech.stop(), setChat(true))}>{t("talkToHala")}</button>
         </aside>
 
         <div className="spread-wrap">
@@ -164,6 +167,11 @@ export default function Reader({ docId, startPage, openSection }: { docId: strin
           </p>
           {speech.state.voiceMissing && <span className="muted small">{t("noVoice")}</span>}
         </div>
+      )}
+
+      {chat && (
+        <TutorChat docId={docId} page={pageNos[0]} speech={speech} initialQuestion={ask} onClose={() => setChat(false)}
+                   onCite={(c) => (location.hash = `#/books/${docId}/read/${c.page}`)} />
       )}
 
       {open && (

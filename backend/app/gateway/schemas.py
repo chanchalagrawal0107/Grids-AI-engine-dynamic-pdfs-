@@ -17,7 +17,7 @@ class Capability(StrEnum):
     audio_transcription = "audio_transcription"
 
 
-IMPLEMENTED_CAPABILITIES = {Capability.chat, Capability.reasoning, Capability.json}
+IMPLEMENTED_CAPABILITIES = {Capability.chat, Capability.reasoning, Capability.json, Capability.embeddings}
 
 
 class Task(StrEnum):
@@ -45,6 +45,7 @@ class GenerateRequest(BaseModel):
     model: str | None = Field(None, description="Registry model id override (tenant must be allowed to override).")
     provider: str | None = Field(None, description="Restrict routing to one provider (tenant must be allowed to override).")
     allow_fallback: bool | None = Field(None, description="Default: true, except false when an explicit model is requested.")
+    stream: bool = Field(False, description="HTTP only: stream the answer as Server-Sent Events (text output only).")
 
     @model_validator(mode="after")
     def _check(self) -> "GenerateRequest":
@@ -57,6 +58,28 @@ class GenerateRequest(BaseModel):
     @property
     def wants_json(self) -> bool:
         return self.response_format == "json"
+
+
+class EmbedRequest(BaseModel):
+    input: list[str] = Field(min_length=1, max_length=256)
+    model: str | None = Field(None, description="Registry embedding model id (tenant must be allowed to override).")
+
+    @model_validator(mode="after")
+    def _check(self) -> "EmbedRequest":
+        if any(not t.strip() or len(t) > 8000 for t in self.input):
+            raise ValueError("each input must be 1-8000 characters")
+        return self
+
+
+class EmbedResponse(BaseModel):
+    request_id: str
+    provider: str
+    model: str
+    provider_model: str
+    dims: int
+    vectors: list[list[float]]
+    input_tokens: int | None = None
+    duration_ms: int
 
 
 class Usage(BaseModel):

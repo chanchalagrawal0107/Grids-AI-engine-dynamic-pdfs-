@@ -155,3 +155,44 @@ export function learnerId(): string {
     return "l-anonymous-device";
   }
 }
+
+// ---------------------------------------------------------------- tutor (Phase 5)
+
+export type Citation = { n: number; chunk_id: number; page: number; label: string; lesson: string | null };
+export type TutorMessage = { id?: number; role: "user" | "assistant"; content: string; citations: Citation[]; meta?: { refused?: boolean; unsupported?: boolean; grounded?: number } };
+export type TutorEvent =
+  | { type: "sources"; sources: Citation[] }
+  | { type: "delta"; text: string }
+  | { type: "done"; message: TutorMessage }
+  | { type: "error"; message: string };
+
+export const createTutorSession = (docId: string, learner?: string) =>
+  api<{ id: string }>(`/v1/documents/${docId}/tutor/sessions`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ learner }) });
+
+/** POST + Server-Sent Events (EventSource cannot POST or send the API key, so the stream is read with fetch). */
+export async function askTutor(sessionId: string, content: string, page: number | undefined, onEvent: (e: TutorEvent) => void) {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  const key = getKey();
+  if (key) headers.set("Authorization", `Bearer ${key}`);
+  const res = await fetch(`/v1/tutor/sessions/${sessionId}/messages`, { method: "POST", headers, body: JSON.stringify({ content, page }) });
+  if (!res.ok || !res.body) {
+    const body = await res.json().catch(() => ({}));
+    throw new ApiError(res.status, body.error?.message ?? body.detail ?? res.statusText);
+  }
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let cut;
+    while ((cut = buffer.indexOf("\n\n")) >= 0) {
+      const block = buffer.slice(0, cut);
+      buffer = buffer.slice(cut + 2);
+      const type = block.match(/^event: (\w+)/m)?.[1];
+      const data = block.match(/^data: (.*)$/m)?.[1];
+      if (type && data) onEvent({ type, ...JSON.parse(data) } as TutorEvent);
+    }
+  }
+}

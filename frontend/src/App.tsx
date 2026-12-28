@@ -51,7 +51,7 @@ export default function App() {
   let page = <Library />;
   if (route[0] === "books" && route[1]) {
     if (route[2] === "replay") page = <Replay docId={route[1]} />;
-    else if (route[2] === "read") page = <Reader key={route[1]} docId={route[1]} startPage={route[3] ? Number(route[3]) : undefined} openSection={route[4]} />;
+    else if (route[2] === "read") page = <Reader key={route[1]} docId={route[1]} startPage={route[3] ? Number(route[3]) : undefined} openSection={route[4] === "ask" ? undefined : route[4]} ask={route[4] === "ask" && route[5] ? decodeURIComponent(route[5]) : undefined} />;
     else page = <Book docId={route[1]} />;
   }
 

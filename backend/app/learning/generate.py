@@ -59,7 +59,7 @@ class ExplainOut(BaseModel):
 # Function words carry no facts: they neither support a claim nor count against it.
 _STOP = set(search_norm(
     "the and for with that this these those are was were has have had its from into you your can will not but they their them "
-    "his her our all also then than when what which who how why there here been more most very each such about because "
+    "his her our all also then than when what which who how why where does did there here been more most very each such about because "
     "في من على إلى الى عن هذا هذه ذلك تلك التي الذي الذين أن ان كان كانت هو هي مع كل ما لا أو او ثم عند لأن لانه لأنه قد هل بين"
 ).split())
 

@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { deleteDocument, getDocument, listSections, processDocument, searchDocument, type DocDetail, type SearchHit, type Section } from "../api";
 import { KIND_ICON } from "../components/Activities";
 import LessonBoard from "../components/LessonBoard";
+import TutorChat from "../components/TutorChat";
+import { useSpeech } from "../speech";
 import { useI18n, type MsgKey } from "../i18n";
 
 export default function Book({ docId }: { docId: string }) {
@@ -11,6 +13,8 @@ export default function Book({ docId }: { docId: string }) {
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
   const [sections, setSections] = useState<Section[] | null>(null);
+  const [chat, setChat] = useState(false);
+  const speech = useSpeech();
 
   useEffect(() => {
     getDocument(docId).then(setDoc, (e) => setError(String(e.message ?? e)));
@@ -58,6 +62,7 @@ export default function Book({ docId }: { docId: string }) {
                 {t("buildActivities")}
               </button>
             )}
+            <button className="btn" onClick={() => setChat(true)}>{t("askBook")}</button>
             <a className="btn ghost-red" href={`#/books/${docId}/replay`}>
               {t("watchEngine")}
             </a>
@@ -104,6 +109,8 @@ export default function Book({ docId }: { docId: string }) {
           </ul>
         )}
       </form>
+
+      {chat && <TutorChat docId={docId} speech={speech} onClose={() => setChat(false)} onCite={(c) => (location.hash = `#/books/${docId}/read/${c.page}`)} />}
 
       {flagged.length > 0 && (
         <div className="card flagged-list">

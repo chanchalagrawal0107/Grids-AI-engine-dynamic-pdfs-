@@ -42,7 +42,7 @@ def test_english(live_gw):
 
 def test_arabic(live_gw):
     r = ask(live_gw, "ما هي الوحدة الأساسية للحياة؟ أجب بكلمة واحدة.", max_tokens=50, temperature=0)
-    assert r.language == "ar" and re.search(r"[؀-ۿ]", r.content)
+    assert r.language == "ar" and re.search(r"[\u0600-\u06FF]", r.content)
     assert "خلي" in r.content  # خلية / الخلية
 
 
@@ -55,7 +55,7 @@ def test_structured_json_arabic(live_gw):
         GenerateRequest(messages=[{"role": "user", "content": "أعطني عنوانًا وثلاث كلمات مفتاحية لدرس عن المجهر."}], language="ar", max_tokens=200, temperature=0),
         POLICY, "live-json", schema_model=Meta,
     )
-    assert re.search(r"[؀-ۿ]", r.data["title"]) and len(r.data["keywords"]) >= 1
+    assert re.search(r"[\u0600-\u06FF]", r.data["title"]) and len(r.data["keywords"]) >= 1
 
 
 def test_reasoning(live_gw):
@@ -87,7 +87,7 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     assert d["status"] == "needs_review" and d["flagged_pages"] == 1  # the scanned worksheet
     assert (d["grade"], d["part"], d["units"], d["lessons"]) == (8, 1, 3, 8)
     assert sum(bool(p["summary"]) for p in d["pages"]) >= 18
-    assert re.search(r"[؀-ۿ]", d["pages"][15]["summary"])  # Arabic page summarised in Arabic
+    assert re.search(r"[\u0600-\u06FF]", d["pages"][15]["summary"])  # Arabic page summarised in Arabic
     hits = c.get(f"/v1/documents/{doc['id']}/search", params={"q": "الكتل الهوائية"}, headers=h).json()["results"]
     assert hits[0]["page"] == 16
     # Phase 4: activities built by rules + the real model, all ready, model-written ones validated or fallen back
@@ -97,3 +97,12 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     assert sum(s["generator"] == "llm" for s in secs) >= 15
     quiz = next(s for s in secs if s["page"] == 18 and s["kind"] == "quiz")
     assert quiz["content"]["questions"][0]["options"] == ["صحراء حارة", "محيط بارد", "يابسة باردة"]  # printed choices kept
+    # Phase 5: the tutor answers from the book with citations and declines off-topic questions (vectors built in the index step)
+    sid = c.post(f"/v1/documents/{doc['id']}/tutor/sessions", json={}, headers=h).json()["id"]
+    def ask(q):
+        return c.post(f"/v1/tutor/sessions/{sid}/messages", json={"content": q, "stream": False}, headers=h).json()
+    en = ask("What does the objective lens do?")
+    assert not en["meta"]["refused"] and 5 in [x["page"] for x in en["citations"]] and en["meta"]["retrieval"]["mode"] == "hybrid"
+    ar = ask("ما الأداة التي تقيس سرعة الرياح؟")
+    assert 17 in [x["page"] for x in ar["citations"]] and re.search(r"[\u0600-\u06FF]", ar["content"])
+    assert ask("Who painted the Mona Lisa?")["meta"]["refused"]

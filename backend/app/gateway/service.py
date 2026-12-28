@@ -15,7 +15,10 @@ from . import usage
 from .providers.base import Provider, ProviderCall, ProviderReply
 from .registry import ModelSpec, Registry
 from .router import LiveState, TenantPolicy, detect_language, route
-from .schemas import FALLBACK_OK, RETRYABLE, Attempt, ErrorCategory as C, GatewayError, GenerateRequest, GenerateResponse, Language, Message, Task, Usage
+from .schemas import (FALLBACK_OK, RETRYABLE, Attempt, Capability, EmbedRequest, EmbedResponse, ErrorCategory as C, GatewayError, GenerateRequest,
+                      GenerateResponse, Language, Message, Task, Usage)
+
+EMBED_BATCH = 32
 
 log = logging.getLogger("grids.gateway")
 
@@ -196,6 +199,141 @@ class Gateway:
         self._record(rows)
         msg = last.message if len(attempts) == 1 else f"All {len(attempts)} attempts failed; last error: {last.message}"
         raise GatewayError(last.category, msg, attempts)
+
+    # ------------------------------------------------------------------ streaming
+
+    def stream(self, req: GenerateRequest, policy: TenantPolicy, request_id: str):
+        """Yields {"type": "delta", "text"} events, then {"type": "done", "response": GenerateResponse} or {"type": "error", ...}.
+
+        Falls back to another model only before the first token: once text has reached the user, switching
+        models mid-answer would silently change the answer, so a later failure ends the stream with an error.
+        """
+        if req.wants_json:
+            raise GatewayError(C.invalid_request, "Streaming is available for text output only")
+        started = time.monotonic()
+        language: Language = req.language or detect_language(req.messages)
+        max_tokens = req.max_tokens or DEFAULT_MAX_TOKENS[req.task]
+        base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": req.task.value, "language": language}
+        try:
+            candidates = route(req, self.registry, policy, self.live_state(), language, max_tokens)
+        except GatewayError as e:
+            self._record([{**base, "attempt": 0, "status": "error", "error_category": e.category.value, "duration_ms": 0}])
+            raise
+        messages = self._prepare(req, None)
+        rows, attempts, last = [], [], None
+        for spec in candidates:
+            provider = self.providers[spec.provider]
+            call = ProviderCall(spec.model, messages, req.temperature, max_tokens, False, None, req.task == Task.reasoning, spec.options)
+            timeout = self.registry.providers[spec.provider].timeout_for(req.task == Task.reasoning)
+            t, sent = time.monotonic(), False
+            try:
+                if hasattr(provider, "stream"):
+                    events = provider.stream(call, timeout)
+                else:  # provider without streaming: deliver the whole answer as one delta
+                    reply = self._provider_call(provider, call, timeout)
+                    events = iter([("delta", reply.text), ("done", reply)])
+                reply = None
+                for kind, payload in events:
+                    if kind == "delta":
+                        sent = True
+                        yield {"type": "delta", "text": payload}
+                    else:
+                        reply = payload
+                if reply is None or not reply.text.strip():
+                    raise GatewayError(C.invalid_output, f"{spec.provider}: empty response")
+            except GatewayError as e:
+                ms = int((time.monotonic() - t) * 1000)
+                last = e
+                self._note(spec, e)
+                attempts.append(Attempt(provider=spec.provider, model=spec.id, status=e.category.value, duration_ms=ms))
+                rows.append({**base, "attempt": len(attempts), "provider": spec.provider, "model": spec.id, "status": "error", "error_category": e.category.value, "duration_ms": ms})
+                if sent or e.category not in FALLBACK_OK:
+                    self._record(rows)
+                    yield {"type": "error", "category": e.category.value, "message": e.message, "attempts": [a.model_dump() for a in attempts]}
+                    return
+                continue
+            ms = int((time.monotonic() - t) * 1000)
+            self._note(spec, None)
+            cost = spec.cost(reply.input_tokens, reply.output_tokens)
+            attempts.append(Attempt(provider=spec.provider, model=spec.id, status="ok", duration_ms=ms))
+            rows.append({**base, "attempt": len(attempts), "provider": spec.provider, "model": spec.id, "status": "ok", "input_tokens": reply.input_tokens,
+                         "output_tokens": reply.output_tokens, "duration_ms": ms, "cost_usd": cost})
+            self._record(rows)
+            yield {"type": "done", "response": GenerateResponse(
+                request_id=request_id, task=req.task, language=language, provider=spec.provider, model=spec.id, provider_model=spec.model,
+                content=reply.text, finish_reason=reply.finish_reason, usage=Usage(input_tokens=reply.input_tokens, output_tokens=reply.output_tokens),
+                cost_usd=cost, duration_ms=int((time.monotonic() - started) * 1000), fallback_used=spec.id != candidates[0].id, attempts=attempts)}
+            return
+        self._record(rows)
+        yield {"type": "error", "category": last.category.value, "message": f"All {len(attempts)} attempts failed; last error: {last.message}",
+               "attempts": [a.model_dump() for a in attempts]}
+
+    # ------------------------------------------------------------------ embeddings
+
+    def embed(self, req: EmbedRequest, policy: TenantPolicy, request_id: str, pin: str | None = None) -> EmbedResponse:
+        """Vectors for `req.input`. `pin` (engines only) fixes the model, because vectors from different models can't
+        be compared: an index built with model X must be queried with model X, so a pinned call never falls back."""
+        started = time.monotonic()
+        base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": "embed", "language": None}
+        live = self.live_state()
+        allowed = lambda p: policy.providers is None or p in policy.providers  # noqa: E731
+        wanted = pin or req.model
+        try:
+            if req.model and not policy.allow_override and not pin:
+                raise GatewayError(C.forbidden, "This tenant is not allowed to override the model")
+            if wanted:
+                spec = self.registry.get(wanted)
+                if spec is None or spec.status != "available":
+                    raise GatewayError(C.model_not_found, f"Unknown or disabled model '{wanted}'")
+                if Capability.embeddings not in spec.capabilities:
+                    raise GatewayError(C.unsupported_capability, f"Model '{wanted}' does not produce embeddings")
+                if not allowed(spec.provider):
+                    raise GatewayError(C.forbidden, f"This tenant may not use provider '{spec.provider}'")
+                candidates = [spec]
+            else:
+                order = {m.id: i for i, m in enumerate(self.registry.models)}
+                candidates = sorted(
+                    (m for m in self.registry.models if m.status == "available" and Capability.embeddings in m.capabilities and allowed(m.provider)
+                     and m.provider in live.configured and m.provider not in live.open_circuits and m.id not in live.unavailable_models),
+                    key=lambda m: (self.registry.providers[m.provider].priority, not m.default, order[m.id]),
+                )[: 1 + self.registry.gateway.max_fallbacks]
+                if not candidates:
+                    raise GatewayError(C.unsupported_capability, "No configured model produces embeddings")
+        except GatewayError as e:
+            self._record([{**base, "attempt": 0, "status": "error", "error_category": e.category.value, "duration_ms": 0}])
+            raise
+
+        rows, attempts, last = [], [], None
+        for spec in candidates:
+            provider = self.providers[spec.provider]
+            timeout = self.registry.providers[spec.provider].timeout_s
+            t = time.monotonic()
+            try:
+                if not hasattr(provider, "embed"):
+                    raise GatewayError(C.unsupported_capability, f"{spec.provider}: adapter has no embeddings")
+                vectors, tokens = [], 0
+                for i in range(0, len(req.input), EMBED_BATCH):
+                    v, n = provider.embed(spec.model, req.input[i:i + EMBED_BATCH], timeout)
+                    vectors += v
+                    tokens = None if n is None or tokens is None else tokens + n
+            except GatewayError as e:
+                ms = int((time.monotonic() - t) * 1000)
+                last = e
+                self._note(spec, e)
+                attempts.append(Attempt(provider=spec.provider, model=spec.id, status=e.category.value, duration_ms=ms))
+                rows.append({**base, "attempt": len(attempts), "provider": spec.provider, "model": spec.id, "status": "error", "error_category": e.category.value, "duration_ms": ms})
+                if e.category not in FALLBACK_OK:
+                    break
+                continue
+            ms = int((time.monotonic() - t) * 1000)
+            self._note(spec, None)
+            rows.append({**base, "attempt": len(attempts) + 1, "provider": spec.provider, "model": spec.id, "status": "ok", "input_tokens": tokens,
+                         "output_tokens": 0 if tokens is not None else None, "duration_ms": ms, "cost_usd": spec.cost(tokens, 0)})
+            self._record(rows)
+            return EmbedResponse(request_id=request_id, provider=spec.provider, model=spec.id, provider_model=spec.model, dims=len(vectors[0]),
+                                 vectors=vectors, input_tokens=tokens, duration_ms=int((time.monotonic() - started) * 1000))
+        self._record(rows)
+        raise GatewayError(last.category, last.message if len(attempts) == 1 else f"All {len(attempts)} attempts failed; last error: {last.message}", attempts)
 
     def _record(self, rows: list[dict]) -> None:
         try:

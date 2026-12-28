@@ -119,6 +119,13 @@ const dict = {
     finishedXofN: "أنهيت اللعبة! {x} من {n}",
     buildActivities: "أنشئ الأنشطة التفاعلية",
     activities: "أنشطة",
+    talkToHala: "تكلّم مع المعلّمة هالة",
+    askBook: "اسأل الكتاب",
+    tutorHint: "أجيب من الكتاب فقط، وأذكر الصفحة.",
+    tutorEmpty: "اسألني عن أي شيء في هذا الكتاب.",
+    askPlaceholder: "اكتب سؤالك…",
+    send: "أرسل",
+    unsupportedAnswer: "قد لا تكون هذه الإجابة من الكتاب؛ تحقّق من الصفحات.",
   },
   en: {
     appName: "Grids Learning Engine",
@@ -236,6 +243,13 @@ const dict = {
     finishedXofN: "You finished the game! {x} of {n}",
     buildActivities: "Build the interactive activities",
     activities: "activities",
+    talkToHala: "Talk to Teacher Hala",
+    askBook: "Ask the book",
+    tutorHint: "I answer only from the book and cite the page.",
+    tutorEmpty: "Ask me anything about this book.",
+    askPlaceholder: "Type your question…",
+    send: "Send",
+    unsupportedAnswer: "This answer may not come from the book; check the pages.",
   },
 } satisfies Record<Lang, Record<string, string>>;
 

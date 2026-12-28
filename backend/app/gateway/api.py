@@ -1,14 +1,26 @@
 """/v1/ai/* — tenant-authenticated gateway endpoints."""
+import json
 import sqlite3
+from collections.abc import Iterator
 
 from fastapi import APIRouter, Depends, Query, Request
+from fastapi.responses import StreamingResponse
 
 from ..auth import current_tenant
 from ..db import get_db
 from . import usage
 from .router import TenantPolicy
-from .schemas import IMPLEMENTED_CAPABILITIES, GenerateRequest, GenerateResponse
+from .schemas import IMPLEMENTED_CAPABILITIES, EmbedRequest, EmbedResponse, GenerateRequest, GenerateResponse
 from .service import Gateway
+
+
+def sse(events: Iterator[dict]) -> StreamingResponse:
+    """Server-Sent Events: one `event:` + `data:` (JSON) block per gateway event."""
+    def body():
+        for e in events:
+            data = {k: (v.model_dump(mode="json") if hasattr(v, "model_dump") else v) for k, v in e.items() if k != "type"}
+            yield f"event: {e['type']}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+    return StreamingResponse(body(), media_type="text/event-stream", headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 router = APIRouter(prefix="/v1/ai", tags=["ai-gateway"])
 
@@ -58,7 +70,21 @@ def ai_health(_tenant=Depends(current_tenant), gw: Gateway = Depends(gateway)):
 @router.post("/generate", response_model=GenerateResponse)
 def generate(body: GenerateRequest, request: Request, tenant=Depends(current_tenant), gw: Gateway = Depends(gateway)):
     # Sync endpoint: FastAPI runs it in the threadpool, so a slow model doesn't block the event loop.
+    if body.stream:
+        events = gw.stream(body, policy_of(tenant), request.state.request_id)
+        first = next(events)  # routing errors surface here as normal HTTP errors, before the stream starts
+        return sse(_prepend(first, events))
     return gw.generate(body, policy_of(tenant), request.state.request_id)
+
+
+def _prepend(first: dict, rest: Iterator[dict]) -> Iterator[dict]:
+    yield first
+    yield from rest
+
+
+@router.post("/embeddings", response_model=EmbedResponse)
+def embeddings(body: EmbedRequest, request: Request, tenant=Depends(current_tenant), gw: Gateway = Depends(gateway)):
+    return gw.embed(body, policy_of(tenant), request.state.request_id)
 
 
 @router.get("/usage")

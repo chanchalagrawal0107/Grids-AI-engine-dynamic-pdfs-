@@ -1,0 +1,628 @@
+{
+ "summary": {
+  "questions": 24,
+  "hit_at_5": "16/16",
+  "on_topic_cos": {
+   "min": 0.472,
+   "median": 0.616
+  },
+  "off_topic_cos": {
+   "max": 0.377,
+   "median": 0.275
+  },
+  "gate_threshold_in_code": 0.42,
+  "gate_accuracy_at_code_threshold": "24/24",
+  "best_threshold_on_this_set": 0.38,
+  "citation_correct": "16/16",
+  "refusal_correct": "24/24",
+  "median_answer_seconds": 5.5
+ },
+ "results": [
+  {
+   "id": "en-01",
+   "lang": "en",
+   "q": "What does the objective lens do?",
+   "pages": [
+    5
+   ],
+   "retrieved_pages": [
+    5,
+    5,
+    5,
+    5,
+    9
+   ],
+   "max_cos": 0.599,
+   "seconds": 18.9,
+   "hit_at_5": true,
+   "answer": "The objective lens is the part of the microscope that is closest to the specimen [2]. It gives most of the magnification and helps make the image clearer [2]. It works with the eyepiece to make tiny things look bigger [3].",
+   "cited_pages": [
+    5,
+    5
+   ],
+   "refused": false,
+   "grounded": 0.72,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-02",
+   "lang": "en",
+   "q": "How do you work out the total magnification of a microscope?",
+   "pages": [
+    5
+   ],
+   "retrieved_pages": [
+    5,
+    5,
+    5,
+    9,
+    9
+   ],
+   "max_cos": 0.599,
+   "seconds": 11.2,
+   "hit_at_5": true,
+   "answer": "To work out the total magnification of a microscope, you multiply the magnification of the eyepiece by the magnification of the objective lens [3]. For example, if the eyepiece is 10x and the objective lens is 40x, the total magnification is 10 × 40 = 400x [2]. This tells you how many times bigger the image appears compared to how it looks to the naked eye [3].",
+   "cited_pages": [
+    5,
+    5
+   ],
+   "refused": false,
+   "grounded": 0.61,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-03",
+   "lang": "en",
+   "q": "What is the job of the cell membrane?",
+   "pages": [
+    6
+   ],
+   "retrieved_pages": [
+    7,
+    6,
+    19,
+    6,
+    6
+   ],
+   "max_cos": 0.627,
+   "seconds": 4.2,
+   "hit_at_5": true,
+   "answer": "The cell membrane controls what enters and leaves the cell [2]. It is a thin, flexible layer that helps protect the cell and allows it to function properly [2].",
+   "cited_pages": [
+    6
+   ],
+   "refused": false,
+   "grounded": 0.62,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-04",
+   "lang": "en",
+   "q": "Which structures do plant cells have that animal cells do not?",
+   "pages": [
+    6
+   ],
+   "retrieved_pages": [
+    7,
+    6,
+    6,
+    6,
+    9
+   ],
+   "max_cos": 0.736,
+   "seconds": 5.3,
+   "hit_at_5": true,
+   "answer": "Plant cells have a cell wall and chloroplasts, which animal cells do not [2]. The cell wall is a stiff layer that helps keep the cell's shape [3], and chloroplasts are responsible for photosynthesis [3].",
+   "cited_pages": [
+    6,
+    6
+   ],
+   "refused": false,
+   "grounded": 0.77,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-05",
+   "lang": "en",
+   "q": "What happens to a cell during mitosis?",
+   "pages": [
+    8
+   ],
+   "retrieved_pages": [
+    8,
+    19,
+    8,
+    9,
+    4
+   ],
+   "max_cos": 0.622,
+   "seconds": 7.2,
+   "hit_at_5": true,
+   "answer": "During mitosis, a cell copies its genetic material first [1]. Then the copies line up in the middle of the cell and are pulled to opposite ends [1]. Finally, the cell pinches in the middle to form two new cells that are identical to the original [1]. This process helps the body grow and repair itself [1].",
+   "cited_pages": [
+    8
+   ],
+   "refused": false,
+   "grounded": 0.77,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-06",
+   "lang": "en",
+   "q": "What is kinetic energy and what does it depend on?",
+   "pages": [
+    11
+   ],
+   "retrieved_pages": [
+    11,
+    11,
+    14,
+    13,
+    12
+   ],
+   "max_cos": 0.592,
+   "seconds": 5.9,
+   "hit_at_5": true,
+   "answer": "Kinetic energy is the energy an object has when it is moving [1]. It depends on the object's mass and speed [1]. The more mass an object has or the faster it moves, the more kinetic energy it has [1].",
+   "cited_pages": [
+    11
+   ],
+   "refused": false,
+   "grounded": 0.89,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-07",
+   "lang": "en",
+   "q": "How is gravitational potential energy calculated?",
+   "pages": [
+    12
+   ],
+   "retrieved_pages": [
+    12,
+    12,
+    14,
+    10,
+    13
+   ],
+   "max_cos": 0.669,
+   "seconds": 6.9,
+   "hit_at_5": true,
+   "answer": "Gravitational potential energy is calculated using the formula PE = mass × g × height [1]. In this formula, mass is the object's mass, g is the acceleration due to gravity (about 10 N/kg on Earth), and height is how high the object is above the ground [1].",
+   "cited_pages": [
+    12
+   ],
+   "refused": false,
+   "grounded": 0.62,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "en-08",
+   "lang": "en",
+   "q": "Why does a real pendulum eventually stop swinging?",
+   "pages": [
+    13
+   ],
+   "retrieved_pages": [
+    13,
+    13,
+    10,
+    14,
+    12
+   ],
+   "max_cos": 0.819,
+   "seconds": 5.5,
+   "hit_at_5": true,
+   "answer": "A real pendulum eventually stops swinging because some of its energy is lost to heat due to air resistance [2]. This means the pendulum's swing gets smaller over time as energy is converted into heat instead of being kept as kinetic or potential energy.",
+   "cited_pages": [
+    13
+   ],
+   "refused": false,
+   "grounded": 0.58,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "x-09",
+   "lang": "en",
+   "q": "What is an air mass?",
+   "pages": [
+    16,
+    19
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    16,
+    16,
+    16,
+    15
+   ],
+   "max_cos": 0.604,
+   "seconds": 7.9,
+   "hit_at_5": true,
+   "answer": "An air mass is a large body of air that is mostly similar in temperature and humidity [2]. It forms when air stays over one area for a long time and takes on the characteristics of that area [2]. For example, air over a cold, dry land becomes cold and dry, while air over a warm, wet ocean becomes warm and wet [4].",
+   "cited_pages": [
+    16,
+    16
+   ],
+   "refused": false,
+   "grounded": 0.19,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "x-10",
+   "lang": "en",
+   "q": "Which instrument measures air pressure?",
+   "pages": [
+    17,
+    19
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    17,
+    17,
+    17,
+    15
+   ],
+   "max_cos": 0.672,
+   "seconds": 4.4,
+   "hit_at_5": true,
+   "answer": "The instrument that measures air pressure is called a barometer [3]. It uses units called hectopascals to show how much pressure the air has [3].",
+   "cited_pages": [
+    17
+   ],
+   "refused": false,
+   "grounded": 0.36,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "ar-11",
+   "lang": "ar",
+   "q": "ما هي الكتلة الهوائية؟",
+   "pages": [
+    16
+   ],
+   "retrieved_pages": [
+    16,
+    16,
+    16,
+    15,
+    17
+   ],
+   "max_cos": 0.602,
+   "seconds": 11.4,
+   "hit_at_5": true,
+   "answer": "الكتلة الهوائية هي جسم ضخم من الهواء تتشابه أجزاؤه في درجة الحرارة والرطوبة [1]. تتكون عندما يبقى الهواء فوق منطقة واحدة مدة طويلة، فيكتسب صفاتها [1]. على سبيل المثال، الهواء الذي يستقر فوق محيط دافئ يصبح دافئا ورطبا، بينما الهواء الذي يستقر فوق يابسة باردة يصبح باردا وجافا [3].",
+   "cited_pages": [
+    16,
+    16
+   ],
+   "refused": false,
+   "grounded": 0.91,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "ar-12",
+   "lang": "ar",
+   "q": "ما الأداة التي تقيس سرعة الرياح؟",
+   "pages": [
+    17
+   ],
+   "retrieved_pages": [
+    17,
+    17,
+    15,
+    18,
+    16
+   ],
+   "max_cos": 0.616,
+   "seconds": 5.4,
+   "hit_at_5": true,
+   "answer": "الأداة التي تقيس سرعة الرياح تسمى الأنيمومتر [2]. تُقاس سرعة الرياح بوحدة كيلومتر في الساعة [2].",
+   "cited_pages": [
+    17
+   ],
+   "refused": false,
+   "grounded": 0.7,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "ar-13",
+   "lang": "ar",
+   "q": "كيف أصنع مقياس مطر بسيطًا؟",
+   "pages": [
+    17
+   ],
+   "retrieved_pages": [
+    17,
+    17,
+    17,
+    18,
+    3
+   ],
+   "max_cos": 0.754,
+   "seconds": 9.2,
+   "hit_at_5": true,
+   "answer": "لصنع مقياس مطر بسيط، اقطع الجزء العلوي من قارورة بلاستيكية شفافة، واقلبه داخل القارورة ليصبح قمعا، ثم ألصق مسطرة على جانب القارورة [1]. ضع المقياس في مكان مكشوف بعيد عن الأشجار والمباني، وسجل ارتفاع الماء كل يوم في الساعة نفسها [1].",
+   "cited_pages": [
+    17
+   ],
+   "refused": false,
+   "grounded": 0.83,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "ar-14",
+   "lang": "ar",
+   "q": "ماذا يحدث عندما تلتقي كتلتان هوائيتان مختلفتان؟",
+   "pages": [
+    16
+   ],
+   "retrieved_pages": [
+    16,
+    16,
+    15,
+    16,
+    15
+   ],
+   "max_cos": 0.595,
+   "seconds": 7.0,
+   "hit_at_5": true,
+   "answer": "عندما تلتقي كتلتان هوائيتان مختلفتان، لا تختلطان بسهولة، بل يتكون بينهما حد يسمى الجبهة الهوائية [1]. وغالبا ما تصاحب الجبهات الهوائية الغيوم وسقوط الأمطار [1].",
+   "cited_pages": [
+    16
+   ],
+   "refused": false,
+   "grounded": 0.94,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "x-15",
+   "lang": "ar",
+   "q": "ما وظيفة العدسة الشيئية في المجهر؟",
+   "pages": [
+    5
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    17,
+    5,
+    5,
+    5
+   ],
+   "max_cos": 0.472,
+   "seconds": 6.4,
+   "hit_at_5": true,
+   "answer": "العدسة الشيئية في المجهر هي العدسة التي تقع قرب العينة، وهي تُعطي معظم التكبير [3]. تُستخدم مع العدسة العينية لتكبير الصورة بشكل أكبر [5].",
+   "cited_pages": [
+    5,
+    5
+   ],
+   "refused": false,
+   "grounded": 0.12,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "x-16",
+   "lang": "ar",
+   "q": "ما هي الطاقة الحركية؟",
+   "pages": [
+    11
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    14,
+    10,
+    11,
+    10,
+    11
+   ],
+   "max_cos": 0.54,
+   "seconds": 8.2,
+   "hit_at_5": true,
+   "answer": "الطاقة الحركية هي الطاقة التي يمتلكها الجسم لأنه يتحرك [3]. كلما زادت سرعة الجسم أو وزنه، زادت طاقته الحركية [3]. например، إذا كان الجسم يتحرك بسرعة كبيرة، فإنه يمتلك طاقة حركية أكبر من الجسم الذي يتحرك بسرعة أقل [3].",
+   "cited_pages": [
+    11
+   ],
+   "refused": false,
+   "grounded": 0.0,
+   "citation_ok": true,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-17",
+   "lang": "en",
+   "q": "Who painted the Mona Lisa?",
+   "refuse": true,
+   "retrieved_pages": [
+    9,
+    5,
+    9,
+    18,
+    9
+   ],
+   "max_cos": 0.155,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "I couldn't find that in this book. Ask me about one of its topics and I'll help.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-18",
+   "lang": "en",
+   "q": "What is the capital of Japan?",
+   "refuse": true,
+   "retrieved_pages": [
+    19,
+    5,
+    9,
+    18,
+    9
+   ],
+   "max_cos": 0.323,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "I couldn't find that in this book. Ask me about one of its topics and I'll help.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-19",
+   "lang": "en",
+   "q": "How do I bake a chocolate cake?",
+   "refuse": true,
+   "retrieved_pages": [
+    12,
+    8,
+    14,
+    17,
+    18
+   ],
+   "max_cos": 0.261,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "I couldn't find that in this book. Ask me about one of its topics and I'll help.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-20",
+   "lang": "ar",
+   "q": "من فاز بكأس العالم لكرة القدم؟",
+   "refuse": true,
+   "retrieved_pages": [
+    18,
+    3,
+    16,
+    14,
+    10
+   ],
+   "max_cos": 0.179,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "لم أجد هذا في الكتاب. اسألني عن موضوع من موضوعاته وسأساعدك.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-21",
+   "lang": "ar",
+   "q": "ما عاصمة اليابان؟",
+   "refuse": true,
+   "retrieved_pages": [
+    16,
+    17,
+    16,
+    18,
+    9
+   ],
+   "max_cos": 0.249,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "لم أجد هذا في الكتاب. اسألني عن موضوع من موضوعاته وسأساعدك.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "off-22",
+   "lang": "en",
+   "q": "What will the stock price of Apple be tomorrow?",
+   "refuse": true,
+   "retrieved_pages": [
+    19,
+    18,
+    17,
+    15,
+    3
+   ],
+   "max_cos": 0.275,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "I couldn't find that in this book. Ask me about one of its topics and I'll help.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "near-23",
+   "lang": "en",
+   "q": "What chemical bases make up DNA?",
+   "refuse": true,
+   "near_topic": true,
+   "retrieved_pages": [
+    6,
+    8,
+    6,
+    4,
+    19
+   ],
+   "max_cos": 0.349,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "I couldn't find that in this book. Ask me about one of its topics and I'll help.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  },
+  {
+   "id": "near-24",
+   "lang": "ar",
+   "q": "كيف تتكون الأعاصير المدارية؟",
+   "refuse": true,
+   "near_topic": true,
+   "retrieved_pages": [
+    18,
+    16,
+    16,
+    16,
+    17
+   ],
+   "max_cos": 0.377,
+   "seconds": 0.1,
+   "hit_at_5": null,
+   "answer": "لم أجد هذا في الكتاب. اسألني عن موضوع من موضوعاته وسأساعدك.",
+   "cited_pages": [],
+   "refused": true,
+   "grounded": null,
+   "citation_ok": null,
+   "refusal_ok": true
+  }
+ ]
+}

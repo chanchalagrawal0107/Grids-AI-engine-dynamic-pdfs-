@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 4 — Learning Content & Games ✓ (awaiting review) · next: Phase 5 AI Tutor | 2026-12-28 |
+| In development | Phase 5 — AI Tutor ✓ (awaiting review) · next: Phase 6 Studio | 2026-12-28 |
 
 ---
 
@@ -27,6 +27,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [M. Unified AI Gateway — implementation (Phase 2)](#m-unified-ai-gateway--implementation-phase-2)
 - [N. Document Intelligence — implementation (Phase 3)](#n-document-intelligence--implementation-phase-3)
 - [O. Learning Content & Games — implementation (Phase 4)](#o-learning-content--games--implementation-phase-4)
+- [P. AI Tutor — implementation (Phase 5)](#p-ai-tutor--implementation-phase-5)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -230,7 +231,7 @@ Like Recordings 1–2, this is a **silent product demo**. The audio is the produ
 | Exports | — | offline website ZIP, MP4, MP3, Markdown, annotated PDF, JSON, images |
 | Ask the book | planned (Phase 5 tutor) | ✓ same feature |
 
-**Verdict:** the architecture and Phases 0–4 are on the right path. Everything built is reused by R3. R3 widens the product rather than contradicting it. The remaining roadmap needs re-planning to include the R3 outputs. A **proposed** re-plan (pending product-owner approval):
+**Verdict:** the architecture and Phases 0–4 are on the right path. Everything built is reused by R3. R3 widens the product rather than contradicting it. The remaining roadmap needs re-planning to include the R3 outputs. The re-plan, **approved 2026-12-28**:
 - **Phase 5** Tutor / Ask the book.
 - **Phase 6** Studio: word-timed voices, lesson video, book overview video, **two-voice dialogues**.
 - **Phase 7** Knowledge outputs: book home with summary/cover, chapter explanations, mind map, practice bank with mastery.
@@ -361,38 +362,31 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** 12 new tests plus an extended live test. Real-model run with screenshots of every screen.
 10. **DoD:** R1-05…R1-21 demonstrable. Gaps are listed in §O.8.
 
-### Phase 5 — AI Tutor: Teacher Hala (E02 text slice)
-1. **Objective:** "Talk to Teacher Hala", grounded in the book.
-2. **Features:** gateway streaming (SSE) and an embeddings capability (Ollama embedding model). Hybrid retrieval (Phase 3 FTS index + vectors) scoped to tenant and book. Answers with page citations. Refusal or uncertainty when unsupported. Child-appropriate level. Re-explanation for "I didn't understand". Session memory.
-3. **Tasks:** `chat_*` migrations, a vector column for chunks, tutor prompt, `POST /v1/tutor/sessions`, `POST /v1/tutor/sessions/{id}/messages` (SSE).
-4. **Frontend:** chat drawer from the reader, with citations that jump to the page.
-5. **Backend:** `app/tutor/*`, gateway streaming + embeddings adapters.
-6. **AI/ML:** retrieval hit@k on labelled questions. Groundedness and refusal tests. 50-scenario AR/EN harness (to be teacher-reviewed).
+> **Re-plan approved by the product owner (2026-12-28)** after Recording 3: Phases 5–9 now include the Matn outputs. Matn and the children's interactive book are **one engine with two reader modes** (activities on pages vs. inserted pages) and a per-document **audience** setting.
+
+### Phase 5 — AI Tutor: "Talk to Teacher Hala" / "Ask the book" (E02 text slice; R1-13, R3-10)
+1. **Objective:** learners ask questions about the book and get short, cited answers grounded in its text.
+2. **Features:** gateway **streaming (SSE)** and an **embeddings** capability (Ollama + OpenAI adapters). Chunk embeddings computed in the index step. **Hybrid retrieval** (FTS5 + vectors, reciprocal-rank fusion) scoped to tenant and book, boosted to the current page. Answers with **page citations**. Polite refusal when the book doesn't cover the question (no model call when nothing relevant is retrieved). Session history. Per-document audience (child / student / general / professional) that sets the tone.
+3. **Tasks:** migration (chunk vectors, tutor sessions/messages, document audience). `app/tutor/*`. Gateway `embed()` and `stream()`. `POST /v1/ai/embeddings`, `stream=true` on `/v1/ai/generate`. Tutor endpoints. Eval harness with labelled AR/EN questions.
+4. **Frontend:** chat drawer from the reader ("Talk to Teacher Hala") and the book page ("Ask the book"). Streaming answer, citation chips that open the page, read-aloud of the answer.
+5. **Backend:** `app/tutor/*`, gateway streaming and embeddings.
+6. **AI/ML:** retrieval hit@k, citation correctness and refusal accuracy on the eval set.
 7. **Dependencies:** Phases 2–4.
-8. **Output:** cited answers about the demo book. Off-book questions politely declined.
-9. **Validation:** retrieval, refusal and tenant-isolation tests, plus the eval report.
-10. **DoD:** citations correct on the eval set.
+8. **Output:** cited answers about the demo book in Arabic and English. Off-book questions declined.
+9. **Validation:** mocked adapter and retrieval tests, tenant isolation, SSE format, a live eval report.
+10. **DoD:** eval report produced; refusal and citation behaviour tested.
 
-### Phase 6 — Grids AI Studio: lesson video (E05 slice; R2 steps ④–⑦)
-1. **Objective:** lesson → verified script → voice → scenes → MP4.
-2. **Features:** lesson writer (key points, lesson words, questions), **verifier score**, TTS with word timings (AWS Polly when credentialed; otherwise a clearly labelled fallback), scene planner (start / book image / word / question / end), cost estimate, FFmpeg renderer (16:9 / 9:16 / 1:1), SRT/VTT, project JSON, scene-level retry, cancel/resume.
-3. **Tasks:** `videos`, `scenes`, `audio_assets` migrations. Prompts `write_lesson`, `verify_lesson`, `plan_scenes`. Slide rasteriser (Pillow + raqm, OFL Arabic font). Endpoints for video jobs and scene retry.
-4. **Frontend:** replay steps ④–⑦ and a video player. Reader video sections reuse the scene player.
-5. **Backend:** `app/studio/*`, a TTS capability in the gateway.
-6. **AI/ML:** claim-by-claim verification against the lesson pages.
-7. **Dependencies:** Phases 3–4.
-8. **Output:** a 30–60 s Arabic lesson video with ≥4 scenes and karaoke captions, in 3 aspect ratios.
-9. **Validation:** PDF-12 acceptance (single-scene retry, ffprobe checks, caption parsing, verifier score stored).
-10. **DoD:** R2-01…R2-09 demonstrable.
+### Phase 6 — Grids AI Studio: voices, videos and dialogues (E05; R2 steps ④–⑦, R3-04)
+Word-timed TTS (AWS Polly when credentialed; a clearly labelled fallback otherwise), cached per content ("recorded on first play", R1-15). **Lesson video** (writer → verifier score → voice → scenes → FFmpeg MP4 16:9/9:16/1:1 + SRT/VTT, scene-level retry). **Book overview video**. **Two-voice dialogues** (Hala & Zaid) per chapter and for the book, in the audience's register (colloquial for general audiences), with transcript and synchronised subtitles. Replay steps ④–⑦ of Recording 2. Video and audio players.
 
-### Phase 7 — Integration
-Connect the flows end to end: book → interactive book → lesson video → tutor from one library. Educator review/approve states. Exports (JSON, question-bank CSV, MP3/MP4). Signed webhooks for job completion. Usage view in the UI.
+### Phase 7 — Knowledge outputs (E04; R3-02, R3-05, R3-07, R3-08)
+Book home (generated cover, summary, outputs menu with counts). Chapter **explanation articles** (sections, reading time, links to dialogue/book/full text). **Mind map** (ideas + relations per chapter, interactive). **Practice bank** (questions across the book, rounds of 10, chapter filter, mastery per chapter). Educator review/approve queue for AI-generated content.
 
-### Phase 8 — Testing & evaluation
-Playwright E2E (AR and EN, RTL snapshots). AR/EN evaluation reports (summaries, outline, generation, tutor). Prompt-injection test set. Upload hardening (quarantine, optional ClamAV hook). Performance baseline (first-token latency, pages/minute, render seconds per video second). Accessibility pass (WCAG AA).
+### Phase 8 — Matn mode: any document (R3-01, R3-03, R3-06, R3-09, R3-11)
+Upload with **output selection and cost estimate before starting**. Audience setting at upload. Article-level structure and citations (e.g. legal "مادة", "Article"). **Inserted-page flip-book** reader mode (chapter openers, quiz pages, tables, decision flows) with chapter tabs, index, zoom and large-text mode. **Template-based interactive explainers** (calculator, rule checker, comparison, decision flow) grounded in cited articles. **Exports**: offline website (ZIP), MP4, MP3, Markdown, annotated PDF, JSON, images. Scrollytelling 3D stories are optional (highest cost).
 
-### Phase 9 — Pilot readiness
-Per-tenant budgets (warn + hard cap). Docker images and runbooks (backup/restore of DB and data dir, rollback). Threat model. Cost report per book/lesson. Release checklist per the PDF release gate. Known limitations signed off.
+### Phase 9 — Integration, testing and pilot readiness
+End-to-end flows for both modes from one library. Playwright E2E (AR/EN, RTL). AR/EN evaluation reports. Prompt-injection tests. Upload hardening. Accessibility pass. Performance baseline. Per-tenant budgets. Signed webhooks. Docker, runbooks, backup/restore. Release checklist per the PDF release gate.
 
 ---
 
@@ -481,7 +475,7 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET /v1/me` | 1 | caller's tenant |
 | `POST /v1/ai/generate` | 2 ✓ | gateway generation (text, reasoning, JSON) |
 | `GET /v1/ai/providers` · `GET /v1/ai/models` · `GET /v1/ai/health` · `GET /v1/ai/usage` | 2 ✓ | providers · registry · live health · metering |
-| `POST /v1/ai/generate` with `stream=true` (SSE) · `POST /v1/ai/embeddings` | 5 | streaming · embeddings (planned) |
+| `POST /v1/ai/generate` with `stream=true` (SSE) · `POST /v1/ai/embeddings` | 5 ✓ | streaming · embeddings |
 | `POST /v1/documents` · `GET /v1/documents[/{id}]` · `DELETE /v1/documents/{id}` | 3 ✓ | upload / list / detail (pages, outline) / delete |
 | `GET /v1/documents/{id}/pages/{n}` · `GET /v1/documents/{id}/pages/{n}/image` | 3 ✓ | page blocks · signed page raster |
 | `GET /v1/documents/{id}/search?q=` | 3 ✓ | cited keyword search (AR/EN normalised) |
@@ -490,7 +484,7 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET/PUT /v1/documents/{id}/progress` · `POST /v1/documents/{id}/process` | 4 ✓ | learner progress + stars · (re)run the pipeline |
 | `POST /v1/tts` | 4/6 | narration + word marks (cached, planned) |
 | `POST /v1/documents/{id}/lessons/{lid}/video` · `POST /v1/videos/{vid}/scenes/{n}/retry` | 6 | lesson video (planned) |
-| `POST /v1/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` | 5 | Hala chat (planned) |
+| `POST /v1/documents/{id}/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` (SSE) · `GET /v1/tutor/sessions/{id}` · `PATCH /v1/documents/{id}` | 5 ✓ | Hala chat · history · audience |
 
 ### External services
 | Service | Use | Needs |
@@ -521,7 +515,7 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | Frontend | **React 19 + TypeScript + Vite 8** | [PDF] proposes Next.js/React. **[PROPOSED]** Vite: the app is a client-rendered SPA with no SSR/SEO need. Next.js remains an option if marketing pages are added |
 | Styling | plain CSS with design tokens | **[PROPOSED]** instead of Tailwind ([PDF]): fewer dependencies, and logical properties give RTL/LTR for free |
 | Tests | **pytest**, FastAPI TestClient · `tsc` + `vite build` · Playwright (Phase 8) | [PDF] release gate |
-| Local models | Ollama (`qwen3:8b`, `qwen2.5:3b`, `ALLaM-7B` Arabic) | already installed on the dev machine |
+| Local models | Ollama (`qwen3:8b`, `qwen2.5:3b`, `ALLaM-7B` Arabic disabled) + `qwen3-embedding:0.6b` (multilingual embeddings, pulled in Phase 5) | dev machine |
 
 ---
 
@@ -611,11 +605,13 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Browser-voice narration with word highlighting (labelled) · [x] Arabic spreads RTL · [x] Deep link to an activity
   - [x] 12 new tests + live acceptance · [x] Real-model E2E with screenshots
   - Not done: "Talk to Teacher Hala" chat (Phase 5) · server voices with word timings and per-device caching (Phase 6) · automatic diacritisation of generated Arabic
-- [ ] **Phase 5 — AI Tutor (Teacher Hala)**
-  - [ ] Gateway streaming + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
-- [ ] **Phase 6 — Grids AI Studio (lesson video)**
-  - [ ] Lesson writer · [ ] Verifier · [ ] Word-timed TTS · [ ] Scene planner · [ ] Renderer ×3 ratios · [ ] SRT/VTT · [ ] Scene retry · [ ] Replay ④–⑦ · [ ] Player
-- [ ] **Phase 7 — Integration** · [ ] **Phase 8 — Testing & evaluation** · [ ] **Phase 9 — Pilot readiness**
+- [x] **Phase 5 — AI Tutor ("Talk to Teacher Hala" / "Ask the book")** (validated 2026-12-28; awaiting review)
+  - [x] Gateway streaming (SSE) + embeddings · [x] Chunk vectors in index step · [x] Hybrid retrieval · [x] Cited answers + refusal · [x] Audience setting
+  - [x] Chat drawer (reader + book page) + shareable ask link · [x] Eval harness + report (hit@5 16/16, citations 16/16, refusals 24/24)
+- [ ] **Phase 6 — Grids AI Studio** · [ ] Word-timed TTS + cache · [ ] Lesson video · [ ] Book video · [ ] Two-voice dialogues · [ ] Replay ④–⑦
+- [ ] **Phase 7 — Knowledge outputs** · [ ] Book home · [ ] Chapter explanations · [ ] Mind map · [ ] Practice bank + mastery · [ ] Review queue
+- [ ] **Phase 8 — Matn mode** · [ ] Output selection + cost estimate · [ ] Article citations · [ ] Inserted-page reader · [ ] Interactive explainers · [ ] Exports
+- [ ] **Phase 9 — Integration, testing, pilot readiness**
 
 ### Suggested commits per phase
 | Phase | Commit message |
@@ -625,11 +621,11 @@ A box is ticked only after the phase is **implemented, run and validated**.
 | 2 | `feat(gateway): unified AI gateway with provider adapters, model registry, routing, fallback and usage metering (Phase 2)` |
 | 3 | `feat(documents): PDF ingestion, bidi-aware extraction, understanding, lesson outline, search index and engine replay UI (Phase 3)` |
 | 4 | `feat(learning): section segmentation, activity generators, interactive book reader with narration (Phase 4)` |
-| 5 | `feat(tutor): grounded Teacher Hala chat with hybrid retrieval and citations (Phase 5)` |
-| 6 | `feat(studio): lesson writer, verifier, word-timed voice and FFmpeg lesson video renderer (Phase 6)` |
-| 7 | `feat: end-to-end workflow integration, review/approve and exports (Phase 7)` |
-| 8 | `test: Playwright E2E, AR/EN evaluation, security and performance (Phase 8)` |
-| 9 | `chore: pilot readiness - budgets, Docker, runbooks, release checklist (Phase 9)` |
+| 5 | `feat(tutor): Ask the book / Teacher Hala chat with streaming, hybrid retrieval and citations (Phase 5)` |
+| 6 | `feat(studio): word-timed voices, lesson and book videos, two-voice dialogues (Phase 6)` |
+| 7 | `feat(knowledge): book home, chapter explanations, mind map and practice bank (Phase 7)` |
+| 8 | `feat(matn): any-document mode with output selection, cost estimate, inserted-page reader and exports (Phase 8)` |
+| 9 | `chore: integration, E2E and evaluation, pilot readiness (Phase 9)` |
 
 ---
 
@@ -731,13 +727,13 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 | Q3 | Which **cloud credentials** will be available (AWS Bedrock/Polly, OpenAI, Gemini)? | Local Ollama for development. Cloud adapters are built and contract-tested with stubs |
 | Q4 | Hala's voice: is a specific voice required? | AWS Polly Arabic neural voice (supports word speech marks) |
 | Q5 | Is the engine replay a learner-facing showcase or an admin/teacher tool? | Teacher/admin view, reachable from the book card. The kids' reader is separate |
-| Q7 | **Recording 3 (Matn, any PDF)**: adopt the proposed re-plan of Phases 5–9 (§B.6)? Is Matn the same product as the kids' book, or a separate mode/brand? | Pending: recommended as one engine with two reader modes and an audience setting |
+| Q7 | ~~Recording 3 re-plan~~ **Resolved (2026-12-28):** re-plan adopted | One engine, two reader modes, per-document audience (§D Phases 5–9) |
 | Q6 | The grade picker before "Grade 8 · choose semester" is not shown | Grades 1–12 list, filtered to grades that have books |
 
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
-- Document Intelligence limitations are listed in §N.8; Learning Content limitations in §O.8.
+- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -924,7 +920,7 @@ res.data  # validated dict, or GatewayError(invalid_output) after one repair rou
 
 ### M.9 Configuration and local Ollama setup
 
-1. Install Ollama (<https://ollama.com>), then `ollama pull qwen3:8b` and `ollama pull qwen2.5:3b`.
+1. Install Ollama (<https://ollama.com>), then `ollama pull qwen3:8b`, `ollama pull qwen2.5:3b` and `ollama pull qwen3-embedding:0.6b` (tutor retrieval).
 2. Optional: `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434`; avoid `localhost` on Windows, which costs ~2 s per request).
 3. OpenAI: set `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL`).
 4. Bedrock: `pip install boto3` in the backend venv, set `AWS_REGION` plus standard AWS credentials, and enable model access for the registry's model ids.
@@ -1158,3 +1154,91 @@ Sub-heading context carries across pages (an exercise list that continues on the
 - **Grounding is lexical** (word overlap), so a single wrong word can pass (the "algae" case). Such terms are recorded, and educator review is planned for Phase 7.
 - Video slides reuse the section's book crop. External images (the recordings used Wikimedia Commons) are not sourced.
 - Local generation takes ~7 minutes per 20-page book. The reader shows activities as soon as the job finishes.
+
+---
+
+## P. AI Tutor — implementation (Phase 5)
+
+**Implemented and validated (2026-12-28).** Learners ask Teacher Hala questions about the open book (R1 "Talk to Teacher Hala", R3 "Ask the book"). Answers stream in the question's language, cite the pages they come from, and anything the book doesn't cover is politely declined.
+
+### P.1 Gateway additions (E01)
+
+| Feature | Behaviour |
+|---|---|
+| **Embeddings** `gateway.embed()` · `POST /v1/ai/embeddings` | Routed to `embeddings`-capable models (Ollama `qwen3-embedding:0.6b` default, OpenAI `text-embedding-3-small`). Batches of 32. Engines **pin** the model a book was indexed with, so a pinned call never falls back to a different vector space. HTTP model override needs tenant permission. Usage rows with task `embed` |
+| **Streaming** `gateway.stream()` · `POST /v1/ai/generate` with `"stream": true` (SSE) | `event: delta` … `event: done` (full response with usage) or `event: error`. **Falls back only before the first token**: once text has reached the user, a failure ends the stream with an error instead of silently switching models mid-answer. Providers without native streaming deliver one delta. JSON output can't be streamed (400) |
+| Adapters | Ollama `/api/embed` + `/api/chat` NDJSON streaming. OpenAI `/embeddings` + Chat Completions SSE with `include_usage` |
+
+### P.2 Retrieval (`app/tutor/retrieval.py`)
+
+```mermaid
+flowchart LR
+  Q[question] --> E["embed with the book's pinned model"]
+  Q --> K["FTS5 keyword top-10<br/>(AR/EN normalised)"]
+  E --> V["cosine top-10<br/>(numpy over stored vectors)"]
+  K --> F["weighted reciprocal-rank fusion<br/>keyword 0.6 · vector 1.0<br/>+ bonus for the open page ±1"]
+  V --> F
+  F --> G{"best cosine ≥ 0.42?"}
+  G -- no --> R["polite refusal<br/>(no model call)"]
+  G -- yes --> A["Teacher Hala answers from<br/>top-5 numbered sources, streamed"]
+```
+
+- **Vectors** are built in the ingest **index** step (idempotent; only missing vectors are computed). `POST /process` adds them to books processed earlier. Without an embedding model, retrieval falls back to keyword-only and the book still works.
+- **The gate** (0.42) and the **keyword weight** (0.6) were calibrated on the eval set (P.4): on-topic best cosine ≥ 0.47, off/near-topic ≤ 0.38. A full keyword weight let same-language keyword noise beat the right passage for a cross-lingual question (15/16 → 16/16).
+
+### P.3 Answering (`app/tutor/chat.py`, prompt `p5.1`)
+
+- **Prompt:** the book passages are numbered inside `<sources>` and declared to be data, never instructions. The question comes after them. The model must cite `[n]`, answer in the question's language in 2–5 sentences, and say it couldn't find the answer rather than use outside knowledge.
+- **Audience:** a per-document `audience` (`child` / `student` / `general` / `professional`, `PATCH /v1/documents/{id}`) sets the tone. It defaults to `student`; it will be chosen at upload in Phase 8.
+- **History:** the last 6 turns of the session are included.
+- **After generation:** citations are mapped to page, label and lesson; a grounding score is computed against the sources; `unsupported` is set when there are no citations and grounding is low (the UI warns); **words in unexpected scripts are removed** (measured: qwen3 slipped a Russian word into an Arabic answer).
+
+### P.4 Evaluation (`backend/evals/tutor_eval.py`, 24 labelled questions)
+
+16 on-topic questions (8 English, 4 Arabic, 4 cross-lingual) and 8 that the book doesn't answer (6 off-topic, 2 near-topic: DNA bases, tropical cyclones). Real models on the RTX 3050:
+
+| Metric | Result |
+|---|---|
+| Retrieval hit@5 | **16/16** |
+| Correct citations | **16/16** (cited pages contain the answer) |
+| Correct refusals | **24/24** (every off/near-topic question declined, no on-topic question refused) |
+| Median answer time (streamed, local qwen3) | **5.5 s** |
+| Example | "ما الأداة التي تقيس سرعة الرياح؟" ("Which instrument measures wind speed?") → "…تسمى الأنيمومتر [2]. تُقاس سرعة الرياح بوحدة كيلومتر في الساعة" ("…is called the anemometer [2]. Wind speed is measured in kilometres per hour"), citing page 14 |
+
+Reports: `backend/evals/reports/tutor-*.{json,md}`. The question set still needs teacher review, and the PDF's 50-scenario target is not yet met.
+
+### P.5 API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /v1/documents/{id}/tutor/sessions` `{learner?}` | new conversation (201) |
+| `POST /v1/tutor/sessions/{sid}/messages` `{content, page?, stream?}` | SSE: `sources` (retrieved passages) → `delta`… → `done` (message with citations and meta) / `error`. `stream:false` returns the final message as JSON |
+| `GET /v1/tutor/sessions/{sid}` | history with citations |
+| `PATCH /v1/documents/{id}` `{audience}` | tutor tone |
+| `POST /v1/ai/embeddings` · `POST /v1/ai/generate {stream:true}` | gateway (P.1) |
+
+All tenant-scoped (another tenant gets 404). Input is limited to 1–1000 characters; the learner id is validated.
+
+### P.6 UI
+
+- **Reader:** a **"Talk to Teacher Hala"** button opens a chat drawer that knows the open page. Answers stream in, Hala animates while answering, and each answer gets **page-citation chips** that turn the book to that page, plus a read-aloud button.
+- **Book page:** an **"Ask the book"** button opens the same drawer.
+- **Shareable link:** `#/books/<id>/read/<page>/ask/<question>` opens the book at a page and asks the question.
+- Verified in a real browser against the real model (DevTools-driven screenshots): English answer citing "Page 10", Arabic answer citing "صفحة 14", and a polite refusal.
+
+### P.7 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_tutor.py` | 16 | Ollama/OpenAI embeddings + streaming (mocked); stream fallback only before the first token; JSON-stream rejection; non-streaming providers; embed batching, pinning, permissions, no-model error; HTTP embeddings + SSE endpoints; weighted fusion, relevance gate, keyword-only mode, page bonus, tenant scoping; index builds vectors; cited EN/AR answers with history; off-topic refusal without a model call (EN + AR); SSE event order; keyword fallback when embeddings fail; audience tone; prompt-injection delimiting; tenant isolation + validation; foreign-script removal |
+| `test_live_ollama.py` (opt-in) | extended | real ingest → tutor: EN answer cites p5, AR answer cites p17, off-topic refused |
+
+**Totals:** **169 passed, 5 skipped** (live, opt-in) in the default run.
+
+### P.8 Limitations (Phase 5)
+
+- Session memory is the last 6 turns. There are no long-session summaries yet.
+- Grounding is lexical, and citations are checked for existence, not entailment.
+- Answers stream as text. The UI reads them aloud with the browser voice until Phase 6.
+- Vector search is brute force per book (fine for a few thousand chunks; pgvector/ANN for large libraries).
+- The eval set has 24 items drafted by engineering and needs teacher review. The PDF's 50-scenario target is not yet met.

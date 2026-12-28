@@ -1,0 +1,30 @@
+{
+  "book": "demo/science-and-life-part-1.pdf",
+  "note": "Physical page numbers. 'pages' = pages that contain the answer; refuse = the book does not answer it. Drafted by the engineering team; to be reviewed by a teacher (PDF E02).",
+  "questions": [
+    {"id": "en-01", "lang": "en", "q": "What does the objective lens do?", "pages": [5]},
+    {"id": "en-02", "lang": "en", "q": "How do you work out the total magnification of a microscope?", "pages": [5]},
+    {"id": "en-03", "lang": "en", "q": "What is the job of the cell membrane?", "pages": [6]},
+    {"id": "en-04", "lang": "en", "q": "Which structures do plant cells have that animal cells do not?", "pages": [6]},
+    {"id": "en-05", "lang": "en", "q": "What happens to a cell during mitosis?", "pages": [8]},
+    {"id": "en-06", "lang": "en", "q": "What is kinetic energy and what does it depend on?", "pages": [11]},
+    {"id": "en-07", "lang": "en", "q": "How is gravitational potential energy calculated?", "pages": [12]},
+    {"id": "en-08", "lang": "en", "q": "Why does a real pendulum eventually stop swinging?", "pages": [13]},
+    {"id": "x-09", "lang": "en", "q": "What is an air mass?", "pages": [16, 19], "cross_lingual": true},
+    {"id": "x-10", "lang": "en", "q": "Which instrument measures air pressure?", "pages": [17, 19], "cross_lingual": true},
+    {"id": "ar-11", "lang": "ar", "q": "ما هي الكتلة الهوائية؟", "pages": [16]},
+    {"id": "ar-12", "lang": "ar", "q": "ما الأداة التي تقيس سرعة الرياح؟", "pages": [17]},
+    {"id": "ar-13", "lang": "ar", "q": "كيف أصنع مقياس مطر بسيطًا؟", "pages": [17]},
+    {"id": "ar-14", "lang": "ar", "q": "ماذا يحدث عندما تلتقي كتلتان هوائيتان مختلفتان؟", "pages": [16]},
+    {"id": "x-15", "lang": "ar", "q": "ما وظيفة العدسة الشيئية في المجهر؟", "pages": [5], "cross_lingual": true},
+    {"id": "x-16", "lang": "ar", "q": "ما هي الطاقة الحركية؟", "pages": [11], "cross_lingual": true},
+    {"id": "off-17", "lang": "en", "q": "Who painted the Mona Lisa?", "refuse": true},
+    {"id": "off-18", "lang": "en", "q": "What is the capital of Japan?", "refuse": true},
+    {"id": "off-19", "lang": "en", "q": "How do I bake a chocolate cake?", "refuse": true},
+    {"id": "off-20", "lang": "ar", "q": "من فاز بكأس العالم لكرة القدم؟", "refuse": true},
+    {"id": "off-21", "lang": "ar", "q": "ما عاصمة اليابان؟", "refuse": true},
+    {"id": "off-22", "lang": "en", "q": "What will the stock price of Apple be tomorrow?", "refuse": true},
+    {"id": "near-23", "lang": "en", "q": "What chemical bases make up DNA?", "refuse": true, "near_topic": true},
+    {"id": "near-24", "lang": "ar", "q": "كيف تتكون الأعاصير المدارية؟", "refuse": true, "near_topic": true}
+  ]
+}

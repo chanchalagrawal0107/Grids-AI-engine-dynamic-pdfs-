@@ -1,4 +1,5 @@
-"""Ollama native API (/api/chat): reports token counts and supports JSON-schema output and thinking control."""
+"""Ollama native API (/api/chat, /api/embed): token counts, JSON-schema output, thinking control, streaming, embeddings."""
+import json
 import os
 import time
 
@@ -55,3 +56,53 @@ class OllamaProvider:
         except (ValueError, KeyError, TypeError):
             raise GatewayError(C.provider_error, f"ollama: unexpected response: {redact(r.text, 120)}")
         return ProviderReply(text, d.get("prompt_eval_count"), d.get("eval_count"), d.get("done_reason"))
+
+    # ------------------------------------------------------------------ embeddings + streaming
+
+    def embed(self, model: str, texts: list[str], timeout: float) -> tuple[list[list[float]], int | None]:
+        try:
+            r = self._client.post("/api/embed", json={"model": model, "input": texts, "truncate": True}, timeout=timeout)
+        except httpx.TimeoutException:
+            raise GatewayError(C.timeout, f"ollama: no embeddings within {timeout:.0f}s")
+        except httpx.TransportError as e:
+            raise GatewayError(C.provider_unavailable, f"ollama: cannot connect ({type(e).__name__})")
+        if r.status_code != 200:
+            raise http_error(r.status_code, r.text, "ollama")
+        d = r.json()
+        vectors = d.get("embeddings") or []
+        if len(vectors) != len(texts):
+            raise GatewayError(C.provider_error, "ollama: embedding count does not match input count")
+        return vectors, d.get("prompt_eval_count")
+
+    def stream(self, call: ProviderCall, timeout: float):
+        """Yields ("delta", text) ... then ("done", ProviderReply)."""
+        options = {"num_predict": call.max_tokens}
+        if call.temperature is not None:
+            options["temperature"] = call.temperature
+        if "num_ctx" in call.options:
+            options["num_ctx"] = call.options["num_ctx"]
+        body = {"model": call.model, "messages": [m.model_dump() for m in call.messages], "stream": True, "options": options}
+        if call.options.get("think"):
+            body["think"] = call.reasoning
+        text, last = [], {}
+        try:
+            with self._client.stream("POST", "/api/chat", json=body, timeout=timeout) as r:
+                if r.status_code != 200:
+                    raise http_error(r.status_code, r.read().decode("utf-8", "replace"), "ollama")
+                for line in r.iter_lines():
+                    if not line.strip():
+                        continue
+                    d = json.loads(line)
+                    if d.get("error"):
+                        raise GatewayError(C.provider_error, f"ollama: {redact(str(d['error']), 120)}")
+                    piece = (d.get("message") or {}).get("content") or ""
+                    if piece:
+                        text.append(piece)
+                        yield "delta", piece
+                    if d.get("done"):
+                        last = d
+        except httpx.TimeoutException:
+            raise GatewayError(C.timeout, f"ollama: stream stalled for {timeout:.0f}s")
+        except httpx.TransportError as e:
+            raise GatewayError(C.provider_unavailable, f"ollama: cannot connect ({type(e).__name__})")
+        yield "done", ProviderReply("".join(text), last.get("prompt_eval_count"), last.get("eval_count"), last.get("done_reason"))

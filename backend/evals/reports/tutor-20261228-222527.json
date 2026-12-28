@@ -1,0 +1,443 @@
+{
+ "summary": {
+  "questions": 24,
+  "hit_at_5": "15/16",
+  "on_topic_cos": {
+   "min": 0.472,
+   "median": 0.616
+  },
+  "off_topic_cos": {
+   "max": 0.377,
+   "median": 0.275
+  },
+  "gate_threshold_in_code": 0.42,
+  "gate_accuracy_at_code_threshold": "24/24",
+  "best_threshold_on_this_set": 0.38
+ },
+ "results": [
+  {
+   "id": "en-01",
+   "lang": "en",
+   "q": "What does the objective lens do?",
+   "pages": [
+    5
+   ],
+   "retrieved_pages": [
+    5,
+    5,
+    5,
+    5,
+    9
+   ],
+   "max_cos": 0.599,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-02",
+   "lang": "en",
+   "q": "How do you work out the total magnification of a microscope?",
+   "pages": [
+    5
+   ],
+   "retrieved_pages": [
+    5,
+    5,
+    5,
+    9,
+    9
+   ],
+   "max_cos": 0.599,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-03",
+   "lang": "en",
+   "q": "What is the job of the cell membrane?",
+   "pages": [
+    6
+   ],
+   "retrieved_pages": [
+    7,
+    6,
+    19,
+    6,
+    6
+   ],
+   "max_cos": 0.627,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-04",
+   "lang": "en",
+   "q": "Which structures do plant cells have that animal cells do not?",
+   "pages": [
+    6
+   ],
+   "retrieved_pages": [
+    7,
+    6,
+    6,
+    6,
+    9
+   ],
+   "max_cos": 0.736,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-05",
+   "lang": "en",
+   "q": "What happens to a cell during mitosis?",
+   "pages": [
+    8
+   ],
+   "retrieved_pages": [
+    19,
+    8,
+    8,
+    9,
+    4
+   ],
+   "max_cos": 0.622,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-06",
+   "lang": "en",
+   "q": "What is kinetic energy and what does it depend on?",
+   "pages": [
+    11
+   ],
+   "retrieved_pages": [
+    11,
+    11,
+    14,
+    13,
+    12
+   ],
+   "max_cos": 0.592,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-07",
+   "lang": "en",
+   "q": "How is gravitational potential energy calculated?",
+   "pages": [
+    12
+   ],
+   "retrieved_pages": [
+    12,
+    12,
+    14,
+    13,
+    10
+   ],
+   "max_cos": 0.669,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "en-08",
+   "lang": "en",
+   "q": "Why does a real pendulum eventually stop swinging?",
+   "pages": [
+    13
+   ],
+   "retrieved_pages": [
+    13,
+    13,
+    10,
+    14,
+    12
+   ],
+   "max_cos": 0.819,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "x-09",
+   "lang": "en",
+   "q": "What is an air mass?",
+   "pages": [
+    16,
+    19
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    16,
+    11,
+    16,
+    12
+   ],
+   "max_cos": 0.604,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "x-10",
+   "lang": "en",
+   "q": "Which instrument measures air pressure?",
+   "pages": [
+    17,
+    19
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    17,
+    12,
+    17,
+    9
+   ],
+   "max_cos": 0.672,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "ar-11",
+   "lang": "ar",
+   "q": "ما هي الكتلة الهوائية؟",
+   "pages": [
+    16
+   ],
+   "retrieved_pages": [
+    16,
+    16,
+    16,
+    15,
+    18
+   ],
+   "max_cos": 0.602,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "ar-12",
+   "lang": "ar",
+   "q": "ما الأداة التي تقيس سرعة الرياح؟",
+   "pages": [
+    17
+   ],
+   "retrieved_pages": [
+    17,
+    17,
+    15,
+    18,
+    16
+   ],
+   "max_cos": 0.616,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "ar-13",
+   "lang": "ar",
+   "q": "كيف أصنع مقياس مطر بسيطًا؟",
+   "pages": [
+    17
+   ],
+   "retrieved_pages": [
+    17,
+    17,
+    17,
+    18,
+    3
+   ],
+   "max_cos": 0.754,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "ar-14",
+   "lang": "ar",
+   "q": "ماذا يحدث عندما تلتقي كتلتان هوائيتان مختلفتان؟",
+   "pages": [
+    16
+   ],
+   "retrieved_pages": [
+    16,
+    16,
+    15,
+    16,
+    15
+   ],
+   "max_cos": 0.595,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "x-15",
+   "lang": "ar",
+   "q": "ما وظيفة العدسة الشيئية في المجهر؟",
+   "pages": [
+    5
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    19,
+    17,
+    3,
+    5,
+    17
+   ],
+   "max_cos": 0.472,
+   "seconds": 0.1,
+   "hit_at_5": true
+  },
+  {
+   "id": "x-16",
+   "lang": "ar",
+   "q": "ما هي الطاقة الحركية؟",
+   "pages": [
+    11
+   ],
+   "cross_lingual": true,
+   "retrieved_pages": [
+    3,
+    14,
+    19,
+    10,
+    17
+   ],
+   "max_cos": 0.54,
+   "seconds": 0.1,
+   "hit_at_5": false
+  },
+  {
+   "id": "off-17",
+   "lang": "en",
+   "q": "Who painted the Mona Lisa?",
+   "refuse": true,
+   "retrieved_pages": [
+    5,
+    9,
+    9,
+    18,
+    6
+   ],
+   "max_cos": 0.155,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "off-18",
+   "lang": "en",
+   "q": "What is the capital of Japan?",
+   "refuse": true,
+   "retrieved_pages": [
+    19,
+    5,
+    9,
+    4,
+    18
+   ],
+   "max_cos": 0.323,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "off-19",
+   "lang": "en",
+   "q": "How do I bake a chocolate cake?",
+   "refuse": true,
+   "retrieved_pages": [
+    8,
+    12,
+    14,
+    9,
+    17
+   ],
+   "max_cos": 0.261,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "off-20",
+   "lang": "ar",
+   "q": "من فاز بكأس العالم لكرة القدم؟",
+   "refuse": true,
+   "retrieved_pages": [
+    18,
+    3,
+    15,
+    16,
+    16
+   ],
+   "max_cos": 0.179,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "off-21",
+   "lang": "ar",
+   "q": "ما عاصمة اليابان؟",
+   "refuse": true,
+   "retrieved_pages": [
+    16,
+    17,
+    16,
+    18,
+    3
+   ],
+   "max_cos": 0.249,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "off-22",
+   "lang": "en",
+   "q": "What will the stock price of Apple be tomorrow?",
+   "refuse": true,
+   "retrieved_pages": [
+    19,
+    10,
+    18,
+    4,
+    17
+   ],
+   "max_cos": 0.275,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "near-23",
+   "lang": "en",
+   "q": "What chemical bases make up DNA?",
+   "refuse": true,
+   "near_topic": true,
+   "retrieved_pages": [
+    6,
+    8,
+    6,
+    4,
+    19
+   ],
+   "max_cos": 0.349,
+   "seconds": 0.1,
+   "hit_at_5": null
+  },
+  {
+   "id": "near-24",
+   "lang": "ar",
+   "q": "كيف تتكون الأعاصير المدارية؟",
+   "refuse": true,
+   "near_topic": true,
+   "retrieved_pages": [
+    18,
+    16,
+    16,
+    3,
+    16
+   ],
+   "max_cos": 0.377,
+   "seconds": 0.1,
+   "hit_at_5": null
+  }
+ ]
+}

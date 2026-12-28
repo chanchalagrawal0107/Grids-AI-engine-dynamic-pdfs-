@@ -8,7 +8,7 @@ import uuid
 import pymupdf
 
 from ..gateway.api import policy_of
-from ..gateway.schemas import ErrorCategory as C, GatewayError, GenerateRequest
+from ..gateway.schemas import EmbedRequest, ErrorCategory as C, GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
 from ..learning import steps as L
 from ..text import script_lang, search_norm
@@ -50,6 +50,9 @@ def make_ingest_handler(state):
                 meta = {"source": "llm", "model": res.model, "prompt_version": U.PROMPT_VERSION, "request_id": res.request_id, "duration_ms": res.duration_ms}
                 return schema.model_validate(res.data), meta
 
+            def embed(texts, pin):
+                return gateway.embed(EmbedRequest(input=texts), policy, f"job:{ctx.id}:embed", pin=pin)
+
             with ctx.step("open"):
                 _open(ctx, conn, doc, src, storage)
             with ctx.step("read"):
@@ -59,7 +62,7 @@ def make_ingest_handler(state):
             with ctx.step("segment"):
                 _segment(ctx, conn, doc, ask)
             with ctx.step("index"):
-                _index(ctx, conn, doc)
+                _index(ctx, conn, doc, embed)
             with ctx.step("cut"):
                 L.cut(ctx, conn, doc, src, storage)
             with ctx.step("create"):
@@ -243,7 +246,34 @@ def _segment(ctx, conn, doc, ask) -> None:
                            "lessons": sum(len(u["lessons"]) for u in units)})
 
 
-def _index(ctx, conn, doc) -> None:
+def _index(ctx, conn, doc, embed=None) -> None:
+    """Chunks + FTS (once), then dense vectors for chunks that lack them (tutor retrieval)."""
+    existing = conn.execute("SELECT COUNT(*) FROM chunks WHERE document_id = ?", (doc["id"],)).fetchone()[0]
+    if existing:
+        ctx.emit("indexed", {"chunks": existing, "skipped": True})
+    else:
+        _build_chunks(ctx, conn, doc)
+    if embed is not None:
+        _embed_chunks(ctx, conn, doc, embed)
+
+
+def _embed_chunks(ctx, conn, doc, embed) -> None:
+    from ..tutor.retrieval import doc_embed_model, to_blob
+
+    todo = conn.execute("SELECT id, heading, text FROM chunks WHERE document_id = ? AND embedding IS NULL ORDER BY id", (doc["id"],)).fetchall()
+    if not todo:
+        return
+    try:  # keep one model per book: queries must be embedded with the same model as the index
+        res = embed([f"{r['heading']}\n{r['text']}".strip()[:4000] for r in todo], doc_embed_model(conn, doc["id"]))
+    except GatewayError as e:  # vectors are an enhancement: keyword search still works without them
+        ctx.emit("vectors_skipped", {"reason": e.category.value})
+        return
+    with conn:
+        conn.executemany("UPDATE chunks SET embedding = ?, embed_model = ? WHERE id = ?", [(to_blob(v), res.model, r["id"]) for v, r in zip(res.vectors, todo)])
+    ctx.emit("vectors_indexed", {"chunks": len(todo), "model": res.model, "dims": res.dims})
+
+
+def _build_chunks(ctx, conn, doc) -> None:
     lessons = conn.execute("SELECT id, title, start_page, end_page FROM lessons WHERE document_id = ? ORDER BY start_page", (doc["id"],)).fetchall()
     lesson_of = lambda n: next((l for l in lessons if l["start_page"] <= n <= l["end_page"]), None)  # noqa: E731
     rows = conn.execute("SELECT page_no, kind, level, text, bbox, meta FROM blocks WHERE document_id = ? ORDER BY page_no, ord", (doc["id"],)).fetchall()
