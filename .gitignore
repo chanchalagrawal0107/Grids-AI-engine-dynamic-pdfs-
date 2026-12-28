@@ -1,0 +1,24 @@
+# Reference materials: internal / copyrighted. Remove these lines to version them (private repos only).
+Recording*.mp4
+Grids_AI_Engine_Master_Requirements_AR_EN.pdf
+
+# Secrets & runtime data
+.env
+data/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node
+node_modules/
+dist/
+*.tsbuildinfo
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

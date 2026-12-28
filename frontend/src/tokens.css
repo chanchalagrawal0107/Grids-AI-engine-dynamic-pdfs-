@@ -1,0 +1,54 @@
+/* Design tokens taken from the recordings' learner UI (README §B.4 C5: swap here for a brand theme). */
+:root {
+  --bg: #fbf6ea;
+  --surface: #fffdf7;
+  --ink: #1e1a16;
+  --ink-muted: #6b6259;
+  --line: #e7dfcf;
+  --red: #9b2c2c;
+  --green: #3e6b4f;
+  --yellow: #f6c945;
+  --navy: #2a4a6b;
+
+  /* Section types: [background, accent] */
+  --dialogue-bg: #e6dcf5; --dialogue: #6b4fa0;
+  --video-bg: #f9d3cd;    --video: #a63d33;
+  --listen-bg: #d3e3f4;   --listen: #2f5a88;
+  --game-bg: #d2ecd7;     --game: #3b7a4b;
+  --quiz-bg: #fbe5a6;     --quiz: #a8740f;
+
+  --radius: 18px;
+  --shadow: 0 4px 0 var(--ink);
+  --font: "Readex Pro", "Segoe UI", Tahoma, sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font);
+  line-height: 1.6;
+}
+
+button, input { font: inherit; color: inherit; }
+
+.card {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.btn {
+  background: var(--surface);
+  border: 2px solid var(--ink);
+  border-radius: 999px;
+  padding: 0.35rem 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 3px 0 var(--ink);
+}
+.btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.btn:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
