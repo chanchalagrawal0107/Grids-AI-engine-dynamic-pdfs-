@@ -1,4 +1,9 @@
-"""CLI: python -m app.tenants create <name> | list"""
+"""CLI:
+  python -m app.tenants create <name>
+  python -m app.tenants list
+  python -m app.tenants override <name> on|off          allow request-level model/provider overrides
+  python -m app.tenants providers <name> all|ollama,openai,...   provider allow-list for routing and overrides
+"""
 import sys
 
 from .auth import create_tenant
@@ -9,16 +14,29 @@ from .db import connect, migrate
 def main(argv: list[str]) -> int:
     conn = connect(Settings().db_path)
     migrate(conn)
-    if argv[:1] == ["create"] and len(argv) == 2:
-        tenant_id, key = create_tenant(conn, argv[1])
+    cmd, args = (argv[0], argv[1:]) if argv else ("", [])
+    if cmd == "create" and len(args) == 1:
+        tenant_id, key = create_tenant(conn, args[0])
         print(f"tenant_id={tenant_id}\napi_key={key}\n(store the key now; it is not shown again)")
-    elif argv == ["list"]:
-        for r in conn.execute("SELECT id, name, created_at FROM tenants ORDER BY created_at"):
-            print(r["id"], r["name"], r["created_at"])
+    elif cmd == "list" and not args:
+        for r in conn.execute("SELECT id, name, ai_allow_override, ai_providers, created_at FROM tenants ORDER BY created_at"):
+            print(r["id"], r["name"], f"override={'on' if r['ai_allow_override'] else 'off'}", f"providers={r['ai_providers'] or 'all'}", r["created_at"])
+    elif cmd == "override" and len(args) == 2 and args[1] in ("on", "off"):
+        return _update(conn, args[0], "ai_allow_override", int(args[1] == "on"))
+    elif cmd == "providers" and len(args) == 2:
+        value = None if args[1] == "all" else ",".join(p.strip() for p in args[1].split(",") if p.strip())
+        return _update(conn, args[0], "ai_providers", value)
     else:
         print(__doc__)
         return 2
     return 0
+
+
+def _update(conn, name: str, column: str, value) -> int:
+    with conn:
+        n = conn.execute(f"UPDATE tenants SET {column} = ? WHERE name = ?", (value, name)).rowcount  # column is from a fixed set above
+    print("updated" if n else f"no tenant named {name!r}")
+    return 0 if n else 1
 
 
 if __name__ == "__main__":

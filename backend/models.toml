@@ -1,0 +1,90 @@
+# Grids AI Gateway — model registry.
+# Routing order: provider priority (low number first) → models preferring the request language →
+# `default` model → order in this file. A model is routable only if status = "available",
+# its provider is configured (credentials/endpoint), and the tenant is allowed that provider.
+# Secrets never go here: they come from environment variables (see .env.example).
+
+[gateway]
+max_retries = 1          # extra attempts on the same model for rate limit / unavailable (timeouts fall back instead)
+max_fallbacks = 2        # extra models tried after the first one fails
+retry_backoff_s = 0.5    # doubles per retry
+circuit_failures = 3     # consecutive availability failures that open a provider's circuit
+circuit_open_s = 30      # how long an open circuit skips the provider
+
+[providers.ollama]
+priority = 1
+timeout_s = 180          # first call loads the model into VRAM; later calls are much faster
+reasoning_timeout_s = 600  # measured on RTX 3050 6 GB: qwen3:8b thinks at ~10 tok/s, up to ~4k thinking tokens
+
+[providers.bedrock]
+priority = 2
+timeout_s = 60
+
+[providers.openai]
+priority = 3
+timeout_s = 60
+
+# ---------------------------------------------------------------- local (Ollama)
+
+[[models]]
+id = "ollama/qwen3-8b"
+provider = "ollama"
+model = "qwen3:8b"
+capabilities = ["chat", "reasoning", "json"]
+languages = ["ar", "en"]
+context_tokens = 8192    # effective window we request (num_ctx); model max is 40960, VRAM-bound on 6 GB
+status = "available"
+default = true
+options = { think = true, num_ctx = 8192 }
+notes = "Verified 2026-12-28: correct diacritised Arabic, schema-constrained JSON, thinking mode."
+
+[[models]]
+id = "ollama/qwen2.5-3b"
+provider = "ollama"
+model = "qwen2.5:3b"
+capabilities = ["chat", "json"]
+languages = ["ar", "en"]
+context_tokens = 8192
+status = "available"
+options = { num_ctx = 8192 }
+notes = "Verified 2026-12-28: correct but plain (undiacritised) Arabic, valid JSON. Fast fallback."
+
+[[models]]
+id = "ollama/allam-7b"
+provider = "ollama"
+model = "hf.co/bartowski/ALLaM-AI_ALLaM-7B-Instruct-preview-GGUF:Q4_K_M"
+capabilities = ["chat", "json"]
+languages = ["ar", "en"]
+preferred_languages = ["ar"]
+context_tokens = 4096
+status = "disabled"
+notes = "Disabled 2026-12-28: this Q4 GGUF ships a ChatML template but the model expects Llama-2 [INST]; even with the correct template its Arabic answers were factually wrong (e.g. definition of 'cell'). Not safe for learner content."
+
+# ---------------------------------------------------------------- AWS Bedrock (needs boto3 + AWS credentials + model access)
+
+[[models]]
+id = "bedrock/nova-micro"
+provider = "bedrock"
+model = "amazon.nova-micro-v1:0"
+capabilities = ["chat", "json"]
+languages = ["ar", "en"]
+context_tokens = 128000
+status = "available"
+default = true
+price_input_per_mtok = 0.035     # USD; Master Requirements p.14 illustrative baseline — validate before procurement
+price_output_per_mtok = 0.14
+price_effective = "2026-12-26"
+notes = "Not verified live (no AWS credentials yet)."
+
+# ---------------------------------------------------------------- OpenAI (needs OPENAI_API_KEY)
+
+[[models]]
+id = "openai/gpt-4o-mini"
+provider = "openai"
+model = "gpt-4o-mini"
+capabilities = ["chat", "json"]
+languages = ["ar", "en"]
+context_tokens = 128000
+status = "available"
+default = true
+notes = "Not verified live (no OpenAI key yet). Pricing intentionally unset: cost is reported as null until configured."

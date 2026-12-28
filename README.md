@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 1 — Repository audit & foundation | 2026-12-28 |
+| In development | Phase 2 — Unified AI Gateway ✓ (awaiting review) · next: Phase 3 | 2026-12-28 |
 
 ---
 
@@ -24,6 +24,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [J. Repository audit (Phase 1)](#j-repository-audit-phase-1)
 - [K. Setup, running and API usage](#k-setup-running-and-api-usage)
 - [L. Known limitations and open questions](#l-known-limitations-and-open-questions)
+- [M. Unified AI Gateway — implementation (Phase 2)](#m-unified-ai-gateway--implementation-phase-2)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -62,7 +63,7 @@ Turning a textbook into interactive, narrated, gamified content is slow manual w
 | Lesson video: script → verifier → voice → scenes → MP4 | [R2] [PDF E05] |
 | Engine replay view (stepper, pause/next, real duration) | [R1] [R2] |
 | Teacher Hala chat tutor (grounded, cited) | [R1] button + [PDF E02] |
-| Unified AI gateway: adapters, routing, budgets, usage/cost logs | [PDF E01] |
+| Unified AI gateway: adapters, registry, routing, fallback, usage/cost logs (budgets: Phase 8) | [PDF E01] |
 
 ### Place in the Grids AI Engine ecosystem
 ```mermaid
@@ -271,13 +272,14 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 
 ### Phase 2 — Unified AI Gateway (E01 slice)
 1. **Objective:** the only path to any model, swappable by configuration.
-2. **Features:** chat, streaming, structured JSON output, embeddings. Model registry with capability flags and rate cards. Routing by task alias (`fast`, `smart`, `embed`). Timeouts, bounded retries, simple circuit breaker, policy fallback chain. Per-tenant monthly budget (warn + hard cap). Usage/cost logs with redacted payloads.
-3. **Tasks:** `Provider` protocol. **OpenAI-compatible adapter** (covers OpenAI, Ollama, LiteLLM proxy, vLLM) and **AWS Bedrock adapter** (Converse + Titan/Cohere embeddings). `models.yaml` registry. `usage_logs` migration. Endpoints `POST /v1/chat` (SSE when `stream=true`), `POST /v1/embeddings`, `GET /v1/models`, `GET /v1/usage`. Shared contract test suite run against each adapter (stubbed transport + opt-in live). AR/EN mini-eval script.
+2. **Features (built):** text generation, reasoning, structured JSON output (schema-constrained where the provider supports it, always validated, plus one repair round). Model registry with capabilities, languages, context limits, status, default flag and optional rate cards. Routing by task + capability + language + availability + provider priority + tenant policy. Timeouts, bounded retries, per-provider circuit breaker, fallback that keeps every requirement. Usage/cost metering with no payloads. Per-tenant override permission and provider allow-list.
+   **Deferred (moved, not dropped):** streaming/SSE and embeddings → Phase 7 (the tutor and retrieval are their first consumers). Per-tenant budgets with warning + hard cap → Phase 8 (they only mean something once cloud pricing applies). Reranking, image, speech and audio are declared as capabilities only and route to nothing until an adapter implements them.
+3. **Tasks (built):** `Provider` protocol + adapters for **Ollama** (native API), **OpenAI** (HTTP, also any OpenAI-compatible endpoint) and **AWS Bedrock** (Converse, optional boto3). `models.toml` registry. Migration `0002_gateway.sql` (usage log + tenant policy). Endpoints `GET /v1/ai/providers`, `GET /v1/ai/models`, `GET /v1/ai/health`, `POST /v1/ai/generate`, `GET /v1/ai/usage`. Mocked adapter tests + opt-in live Ollama tests.
 4. **Frontend:** — (usage view comes with Phase 8 dashboards).
 5. **Backend:** `app/gateway/*`, migration `0002_usage.sql`.
 6. **AI/ML:** prompt/JSON-schema validation helper with repair retry.
 7. **Dependencies:** Phase 1.
-8. **Output:** `curl /v1/chat` answers via local Ollama. Switching to OpenAI/Bedrock is an env change.
+8. **Output:** `POST /v1/ai/generate` answers via local Ollama in Arabic and English. Enabling OpenAI/Bedrock is an env change (see §M).
 9. **Validation:** contract tests for 2 text adapters + 1 embedding adapter (PDF-05). Fallback under simulated failure. Budget hard-cap returns 402. Usage rows contain tokens/latency/cost and no payload.
 10. **DoD:** PDF-05 acceptance met for the adapters that can run. Live Bedrock is marked *blocked on credentials* if none are provided.
 
@@ -371,7 +373,7 @@ flowchart TB
     Studio[E05 studio]
     Tutor[E02 tutor]
     Jobs[Job runner + event log]
-    GW[E01 gateway: registry, router, budgets, usage]
+    GW[E01 gateway: registry, router, fallback, usage]
   end
   Auth --> Docs & Learn & Studio & Tutor
   Docs & Learn & Studio --> Jobs
@@ -398,7 +400,7 @@ Every step writes `job_events` rows (`step`, `kind`, `payload`, `ts`). The UI ei
 | `app/main.py` | app factory, routers, middleware | all |
 | `app/auth.py` | bearer key → tenant | db |
 | `app/db.py` | connection, migrations, tenant-scoped helpers | SQLite |
-| `app/gateway/` | provider adapters, registry, routing, budgets, usage logs | providers |
+| `app/gateway/` | provider adapters, registry, routing, fallback, usage logs | providers |
 | `app/documents/` | ingest, extract, summarise, identify, segment | gateway, storage |
 | `app/learning/` | section cut/typing, activity generators, progress | gateway |
 | `app/studio/` | lesson writer, verifier, scenes, render | gateway, ffmpeg |
@@ -407,7 +409,7 @@ Every step writes `job_events` rows (`step`, `kind`, `payload`, `ts`). The UI ei
 
 ### AI provider integration
 - Business code calls `gateway.chat(task="smart", messages=..., schema=...)`, never a vendor SDK.
-- `models.yaml` maps task aliases → an ordered list of `(provider, model)` with capability flags and rate cards. Fallback walks the list on retryable errors or an open circuit.
+- `backend/models.toml` declares providers (priority, timeouts) and models (capabilities, languages, context, status, default, rate card). The router builds an ordered candidate list per request; fallback walks it on recoverable errors. Details in §M.
 - Adapters: `openai_compat` (HTTP via httpx) and `bedrock` (boto3 Converse). TTS: `polly`. A capability the adapter lacks raises `CapabilityNotSupported` instead of degrading silently.
 
 ### Data model (target; tables are added phase by phase)
@@ -438,9 +440,9 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 |---|---|---|
 | `GET /v1/health` | 1 | liveness (no auth) |
 | `GET /v1/me` | 1 | caller's tenant |
-| `POST /v1/chat` | 2 | gateway chat, `stream=true` → SSE |
-| `POST /v1/embeddings` | 2 | embeddings |
-| `GET /v1/models` · `GET /v1/usage` | 2 | registry · metering |
+| `POST /v1/ai/generate` | 2 ✓ | gateway generation (text, reasoning, JSON) |
+| `GET /v1/ai/providers` · `GET /v1/ai/models` · `GET /v1/ai/health` · `GET /v1/ai/usage` | 2 ✓ | providers · registry · live health · metering |
+| `POST /v1/ai/generate` with `stream=true` (SSE) · `POST /v1/ai/embeddings` | 7 | streaming · embeddings (planned) |
 | `POST /v1/documents` · `GET /v1/documents[/{id}]` | 3 | upload / list / detail (pages, units, lessons) |
 | `GET /v1/documents/{id}/pages/{n}/image` | 3 | page raster |
 | `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events` | 3 | status · replay log |
@@ -468,7 +470,8 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | Backend | **Python 3.11+ · FastAPI · Uvicorn** | [PDF] "AI orchestration: Python/FastAPI" |
 | PDF processing | **PyMuPDF** | text spans, image rects, rasterising, page labels |
 | HTTP to providers | **httpx** | already a FastAPI test dependency |
-| AWS | **boto3** (Bedrock, Polly) | [PDF] AWS Bedrock as primary cloud |
+| Model registry | **TOML** via stdlib `tomllib` | no YAML dependency needed |
+| AWS | **boto3** (Bedrock, Polly), **optional** install | [PDF] AWS Bedrock as primary cloud. Not needed to run or test the app |
 | DB | **SQLite (stdlib `sqlite3`) + SQL migrations** | **[PROPOSED]** no Postgres or Docker on the dev machine. SQL is kept Postgres-portable. Upgrade to **PostgreSQL + pgvector** ([PDF]) before multi-instance deploy |
 | Search | SQLite **FTS5** + numpy cosine over stored embeddings | **[PROPOSED]** brute-force vectors are fine per book. pgvector later |
 | Jobs | in-process worker thread, state in DB | **[PROPOSED]** Redis/queue + dead-letter ([PDF]) when running >1 instance |
@@ -491,7 +494,7 @@ Target layout. Folders are created in the phase that needs them; there are no em
 ├── .gitignore
 ├── backend/
 │   ├── requirements.txt
-│   ├── models.yaml             # (P2) model registry: aliases, capabilities, rate cards
+│   ├── models.toml             # (P2) model registry: providers, models, capabilities, rate cards
 │   ├── migrations/             # 0001_init.sql, 0002_usage.sql, ...
 │   ├── prompts/                # (P3+) versioned prompt templates
 │   ├── app/
@@ -518,8 +521,8 @@ Target layout. Folders are created in the phase that needs them; there are no em
 
 | Level | What | Tooling | When |
 |---|---|---|---|
-| Unit | pure logic: migrations, auth, routing/fallback, budget math, PDF extraction, schema validators, progress → stars, caption timing | pytest | every phase |
-| Contract | one suite every provider adapter must pass (chat, stream, json, embed, errors → typed exceptions) using stubbed transports. **Live** runs opt-in via `LIVE_PROVIDERS=ollama,bedrock` | pytest | P2, P5 |
+| Unit | pure logic: migrations, auth, routing/fallback, cost math, PDF extraction, schema validators, progress → stars, caption timing | pytest | every phase |
+| Contract | every adapter must satisfy the `Provider` protocol and map errors to typed categories, tested with mocked transports (`httpx.MockTransport`, fake Bedrock client). **Live** runs are opt-in: `LIVE_OLLAMA=1` | pytest | P2, P5 |
 | API / integration | endpoints through TestClient with a temp DB and data dir. Tenant isolation (tenant A cannot read B). Job resume after an injected failure | pytest | P1+ |
 | AI evaluation | AR/EN labelled sets: groundedness of summaries/lessons (verifier), quiz answer-key correctness, tutor citations and refusals (50 scenarios, teacher-reviewed), retrieval hit@k | `backend/evals/` scripts → JSON report | P3–P7 |
 | Frontend | typecheck + production build. Component logic (quiz/game state) | `tsc`, `vite build` | P1+ |
@@ -543,11 +546,13 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] FastAPI app, settings, request-id, CORS · [x] SQLite + migrations · [x] Tenant API keys + CLI
   - [x] Frontend shell: Vite/React/TS, i18n AR/EN, RTL/LTR, tokens, API status
   - [x] Tests green · [x] Frontend builds
-- [ ] **Phase 2 — Unified AI Gateway**
-  - [ ] Provider protocol + OpenAI-compatible adapter · [ ] Bedrock adapter · [ ] Registry (`models.yaml`)
-  - [ ] Streaming SSE · [ ] Structured JSON + repair · [ ] Embeddings
-  - [ ] Timeouts / retries / circuit breaker / fallback · [ ] Budgets · [ ] Usage + cost logs (redacted)
-  - [ ] Contract tests (2 text + 1 embed) · [ ] AR/EN mini-eval
+- [x] **Phase 2 — Unified AI Gateway** (validated 2026-12-28; awaiting review)
+  - [x] Provider protocol · [x] Ollama adapter (live-verified) · [x] OpenAI adapter (mocked) · [x] Bedrock adapter (mocked)
+  - [x] Registry (`models.toml`) · [x] Routing (task / capability / language / availability / priority / tenant policy)
+  - [x] Structured JSON + repair · [x] Pydantic `schema_model` for engines · [x] Arabic/English (detection, hints, Unicode preserved)
+  - [x] Timeouts / retries / circuit breaker / fallback · [x] Usage + cost metering (no payloads) · [x] Tenant override policy
+  - [x] 95 gateway tests + 4 live Ollama tests · [x] End-to-end smoke over HTTP
+  - Moved: streaming + embeddings → Phase 7 · budgets → Phase 8
 - [ ] **Phase 3 — Document ingestion & understanding**
   - [ ] Upload + validation · [ ] Extraction (text/images/bbox/labels) · [ ] OCR fallback hook
   - [ ] Page summaries · [ ] Identification · [ ] Units/lessons · [ ] Job runner + events + resume
@@ -562,9 +567,9 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [ ] Renderer 16:9/9:16/1:1 · [ ] SRT/VTT + project JSON · [ ] Scene retry / cancel / resume
   - [ ] Replay steps ④–⑦ · [ ] Video player
 - [ ] **Phase 7 — Teacher Hala tutor**
-  - [ ] Chunking + FTS + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
+  - [ ] Gateway: streaming (SSE) + embeddings capability · [ ] Chunking + FTS + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
 - [ ] **Phase 8 — Hardening & release readiness**
-  - [ ] Upload hardening · [ ] Prompt-injection tests · [ ] Webhooks · [ ] Review/approve · [ ] Exports
+  - [ ] Per-tenant budgets (warn + hard cap) · [ ] Upload hardening · [ ] Prompt-injection tests · [ ] Webhooks · [ ] Review/approve · [ ] Exports
   - [ ] Playwright E2E · [ ] Perf baseline · [ ] Docker + runbook · [ ] Eval & cost reports
 
 ### Suggested commits per phase
@@ -572,7 +577,7 @@ A box is ticked only after the phase is **implemented, run and validated**.
 |---|---|
 | 0 | `docs: add requirements analysis and phased roadmap (Phase 0)` |
 | 1 | `chore: scaffold FastAPI backend, SQLite migrations, tenant auth and bilingual React shell (Phase 1)` |
-| 2 | `feat(gateway): unified AI gateway with adapters, routing, budgets and usage logs (Phase 2)` |
+| 2 | `feat(gateway): unified AI gateway with provider adapters, model registry, routing, fallback and usage metering (Phase 2)` |
 | 3 | `feat(documents): PDF ingestion, understanding, lesson segmentation and replay UI (Phase 3)` |
 | 4 | `feat(learning): section generation and interactive book reader (Phase 4)` |
 | 5 | `feat(voice): word-timed TTS with caching and karaoke narration (Phase 5)` |
@@ -624,6 +629,8 @@ uv venv .venv                                  # or: python -m venv .venv
 uv pip install -r requirements.txt --python .venv   # or: .venv/bin/pip install -r requirements.txt
 cp ../.env.example ../.env                     # then edit as needed
 .venv/Scripts/python -m app.tenants create demo   # Windows; prints an API key once (store it)
+.venv/Scripts/python -m app.tenants override demo on          # optional: allow model/provider overrides
+.venv/Scripts/python -m app.tenants providers demo ollama     # optional: provider allow-list (or 'all')
 .venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
 ```
 OpenAPI docs: <http://localhost:8000/docs>.
@@ -638,7 +645,8 @@ Paste the tenant API key into the key field in the header. It is stored in `loca
 
 ### Tests
 ```bash
-cd backend && .venv/Scripts/python -m pytest -q
+cd backend && .venv/Scripts/python -m pytest -q                                # unit + mocked, no network
+cd backend && LIVE_OLLAMA=1 .venv/Scripts/python -m pytest tests/test_live_ollama.py -v   # real local models (~1 min)
 cd frontend && npm run build
 ```
 
@@ -650,7 +658,7 @@ curl http://localhost:8000/v1/health
 curl -H "Authorization: Bearer $GRIDS_KEY" http://localhost:8000/v1/me
 # {"tenant_id":"...","name":"demo"}
 ```
-Every response echoes `X-Request-Id`. Send your own to correlate logs.
+Every response echoes `X-Request-Id`. Send your own (letters, digits, `._:-`, ≤128 chars) to correlate logs. Gateway examples are in §M.
 
 ### Configuration
 All keys are documented in [.env.example](.env.example). Secrets are never committed.
@@ -670,6 +678,218 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 | Q6 | The grade picker before "Grade 8 · choose semester" is not shown | Grades 1–12 list, filtered to grades that have books |
 
 ### Current limitations
-- Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials.
+- Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
+
+---
+
+## M. Unified AI Gateway — implementation (Phase 2)
+
+**Implemented and validated (2026-12-28).** Every in-scope engine (E02–E05) reaches models only through this gateway. No engine imports a provider SDK or calls a provider URL.
+
+### M.1 Architecture
+
+```mermaid
+flowchart LR
+  subgraph Callers
+    HTTP["POST /v1/ai/generate<br/>(tenant API key)"]
+    ENG["Engines E02–E05<br/>gateway.generate(req, policy, request_id, schema_model)"]
+  end
+  HTTP --> GW
+  ENG --> GW
+  subgraph GW["Gateway (app/gateway/service.py)"]
+    R["Router (pure)<br/>task → capabilities<br/>language (explicit or detected)<br/>registry status · provider configured<br/>circuit state · tenant policy<br/>context window"]
+    L["Attempt loop<br/>retry (rate limit / unavailable)<br/>fallback (same requirements)<br/>JSON validate + 1 repair"]
+    U[("usage_logs<br/>one row per attempt")]
+    R --> L --> U
+  end
+  L --> P1["OllamaProvider<br/>/api/chat"]
+  L --> P2["OpenAIProvider<br/>/chat/completions"]
+  L --> P3["BedrockProvider<br/>Converse (boto3)"]
+  REG[["backend/models.toml"]] -.-> R
+```
+
+| File | Responsibility |
+|---|---|
+| `backend/models.toml` | Registry: gateway limits, providers (priority, timeouts), models |
+| `app/gateway/schemas.py` | Pydantic request/response, `Capability`, `Task`, `ErrorCategory`, `GatewayError`, HTTP status map |
+| `app/gateway/registry.py` | Loads and validates the registry. Cost calculation (only when tokens and pricing are known) |
+| `app/gateway/router.py` | Pure routing → ordered candidates, or a classified error |
+| `app/gateway/service.py` | `Gateway`: attempt loop, retries, circuit breaker, JSON handling, metering, health |
+| `app/gateway/providers/` | `base.py` (protocol, redaction, HTTP error mapping) + one module per provider |
+| `app/gateway/usage.py` | Usage insert + tenant-scoped summary |
+| `app/gateway/api.py` | `/v1/ai/*` endpoints |
+| `migrations/0002_gateway.sql` | `usage_logs`, tenant `ai_allow_override`, `ai_providers` |
+
+### M.2 Provider abstraction
+
+```python
+class Provider(Protocol):
+    name: str
+    def configured(self) -> tuple[bool, str]          # offline: credentials/endpoint present?
+    def health(self) -> ProviderHealth                # live check, never raises
+    def generate(self, call: ProviderCall, timeout: float) -> ProviderReply   # raises classified GatewayError
+```
+- Adapters only translate a `ProviderCall` (messages, temperature, max tokens, JSON mode/schema, reasoning flag, per-model options) into the vendor's API. They know nothing about tenants, routing or metering.
+- **To add a provider:** write one module implementing the protocol, add one line to `ADAPTERS` in `providers/__init__.py`, and declare it in `models.toml`. Engine code does not change.
+
+| Provider | Status | Notes |
+|---|---|---|
+| **Ollama** | ✅ live-verified | Native `/api/chat`: real token counts, `format` = JSON schema, `think` on/off per model, `num_ctx` set from the registry (Ollama otherwise truncates long prompts silently) |
+| **OpenAI** | ✅ mocked tests · ⏳ live pending a key | `response_format` json_schema/json_object, `max_completion_tokens`. `OPENAI_BASE_URL` makes it work with any OpenAI-compatible server |
+| **AWS Bedrock** | ✅ mocked tests · ⏳ live pending credentials | Converse API. boto3 is imported lazily (`pip install boto3` to enable). Botocore retries are disabled because the gateway owns retries |
+
+### M.3 Model registry (`backend/models.toml`)
+
+| Field | Meaning |
+|---|---|
+| `id` | Stable registry id used in APIs and logs, e.g. `ollama/qwen3-8b` |
+| `provider`, `model` | Adapter name and the provider-native model id |
+| `capabilities` | `chat`, `reasoning`, `json` (implemented). `embeddings`, `rerank`, `image_generation`, `speech_generation`, `audio_transcription` are declared types with no implementation yet |
+| `languages`, `preferred_languages` | Supported output languages. Preferred ones rank higher for that language |
+| `context_tokens` | Effective window. Requests whose estimated size exceeds it skip the model |
+| `status` | `available` or `disabled` (disabled models are never routed) |
+| `default` | Preferred model within its provider |
+| `options` | Per-model adapter options (e.g. `think`, `num_ctx`) |
+| `price_*_per_mtok`, `price_effective` | Optional USD rate card. Without it, cost is `null` (never estimated from guesses) |
+
+**Local models — verified behaviour (RTX 3050 6 GB, Ollama 0.40.21):**
+
+| Model | Arabic | JSON | Speed | Registry |
+|---|---|---|---|---|
+| `qwen3:8b` | ✓ correct, diacritised (see the caveat below) | ✓ schema-constrained | ~14 tok/s; thinking ~10 tok/s, up to ~4k tokens (≈6 min) | **default**, `reasoning` |
+| `qwen2.5:3b` | ✓ correct, undiacritised | ✓ | fast | fallback (`chat`, `json`) |
+| `ALLaM-7B-Instruct-preview` Q4 GGUF | ✗ factually wrong Arabic | ✓ | — | **disabled** |
+
+- **ALLaM finding:** the GGUF ships a ChatML template while the model expects Llama-2 `[INST]`. With the correct format (tested via raw prompts) its English is right but its Arabic answers stay factually wrong (it defined "cell" as "a well with no water"). It is disabled until a better build or quantisation is available.
+- **qwen3 Arabic caveat:** a fully **diacritised question** (*ما وظيفة المِجْهَرِ؟*, "what does a microscope do?") made qwen3 confuse مِجْهَر (microscope) with the root جهر ("loud"). It answered "magnifies sounds", repeatably, even at temperature 0. The same question **without diacritics**, or with the textbook passage supplied, was answered correctly. The gateway preserves input exactly (correct behaviour), so **the engines must ground generation in page text** (planned for Phases 3–7), and Arabic learner content should be evaluated per model before production.
+
+### M.4 Routing logic
+
+```mermaid
+flowchart TD
+  A[Request] --> B{model/provider override?}
+  B -- yes --> C{tenant ai_allow_override<br/>and provider in allow-list?}
+  C -- no --> X1[403 forbidden]
+  C -- yes --> D
+  B -- no --> D[need = chat + reasoning? + json?<br/>language = explicit or detected]
+  D --> E[filter: status=available · capabilities ⊇ need · language supported<br/>· fits context · tenant allow-list · provider filter]
+  E -- none --> X2[422 unsupported_capability]
+  E --> F[filter: provider configured · circuit closed · model not reported missing]
+  F -- none --> X3[503 provider_unavailable]
+  F --> G[sort: provider priority → preferred language → default → file order]
+  G --> H[candidates: explicit model first;<br/>fallbacks only if allowed; max 1 + max_fallbacks]
+```
+
+- **Tasks:** `general` (chat), `reasoning` (needs `reasoning`, uses thinking mode and `reasoning_timeout_s`), `structured` (needs `json`).
+- **Language:** `language` sets the output language and adds a short "Respond in …" system hint. Without it, the language is detected from user messages (Arabic vs Latin letters) and used **only for routing**, so text is never rewritten.
+- **No silent requirement changes:** every fallback candidate satisfies the same capabilities, language and context. An explicit `model` **does not fall back** unless `allow_fallback: true`. `fallback_used` and the full `attempts` list are always returned.
+- **Defaults:** `max_tokens` is 1024 (general), 2048 (structured), 4096 (reasoning, because thinking tokens count against it).
+
+### M.5 Reliability
+
+| Mechanism | Behaviour |
+|---|---|
+| Timeouts | Per provider (`timeout_s`), with a separate `reasoning_timeout_s` (Ollama: 180 s / 600 s) |
+| Retries | Same model, up to `max_retries` (1), exponential backoff, **only** for `rate_limited` / `provider_unavailable` |
+| Timeout handling | **Not** retried on the same model (re-sending a long generation that just timed out was measured to time out again). It falls back instead |
+| Fallback | Up to `max_fallbacks` (2) other models on recoverable errors (timeout, unavailable, rate limit, auth, model missing, invalid output, provider error). `invalid_request` stops immediately |
+| Circuit breaker | 3 consecutive availability failures open a provider for 30 s, so requests skip it and fail fast. Verified live: a dead Ollama makes the first request fail in 9 s, later ones in 0 ms |
+| Missing models | `model_not_found` from a provider, or absence in `/v1/ai/health`, hides that model for 5 min |
+| JSON | Native JSON/schema mode where available. Output is always parsed and validated (top-level `required` for HTTP callers, a full Pydantic model for engines), with **one** repair round, then `invalid_output` → fallback |
+| Truncation | Empty output with `finish_reason=length` → `invalid_output` "output truncated at max_tokens" (never an empty 200) |
+
+**Error categories → HTTP:** `invalid_request` 400 · `forbidden` 403 · `model_not_found` 404 · `unsupported_capability` 422 · `rate_limited` 429 · `provider_auth` / `invalid_output` / `provider_error` 502 · `provider_unavailable` 503 · `timeout` 504 · `internal` 500. Body:
+```json
+{"error": {"category": "provider_unavailable", "message": "All 4 attempts failed; last error: ollama: cannot connect (ConnectError)",
+           "request_id": "…", "attempts": [{"provider": "ollama", "model": "ollama/qwen3-8b", "status": "provider_unavailable", "duration_ms": 2051}]}}
+```
+Unhandled exceptions return `{"error": {"category": "internal", "message": "Internal server error", "request_id": "…"}}`, with no stack trace or internals.
+
+### M.6 Usage and cost
+
+- One `usage_logs` row **per attempt** (fallbacks share the `request_id`). Rejected requests are metered with `attempt = 0`.
+- Columns: tenant, request id, attempt, task, language, provider, model, status, error category, input/output tokens, duration, cost.
+- Tokens are stored **exactly as the provider reports them**, or `NULL`. Cost is computed only when both token counts and a rate card exist, otherwise `NULL`. Aggregates keep unknown as `null` instead of turning it into 0.
+- **No prompt or completion text is stored** (tested by dumping the whole DB).
+- `GET /v1/ai/usage` is scoped to the caller's tenant (tested with two tenants).
+
+### M.7 Security
+
+- Tenant bearer auth on all `/v1/ai/*` endpoints. Overrides need `ai_allow_override`, and the provider allow-list applies to routing **and** overrides, so an override can't bypass it.
+- Provider secrets come only from environment variables. Provider error text passes through `redact()` (masks `sk-…`, `AKIA…`, `gk_…`, `Bearer …`). Auth-failure bodies are never echoed.
+- Logs carry ids, provider, model, status and timing only. Verified: no keys or prompt text in server logs.
+- Caller-supplied `X-Request-Id` is accepted only if it matches `[A-Za-z0-9._:-]{1,128}`, otherwise a fresh UUID is used (prevents log injection).
+
+### M.8 API examples
+
+```bash
+KEY=gk_...   # from: python -m app.tenants create demo
+
+curl -H "Authorization: Bearer $KEY" http://localhost:8000/v1/ai/health
+# {"status":"ok","providers":[{"name":"ollama","configured":true,"ok":true,"detail":"3 models installed","latency_ms":108,"models_missing":[]},
+#  {"name":"bedrock","configured":false,"ok":false,"detail":"boto3 not installed (pip install boto3)",...},
+#  {"name":"openai","configured":false,"ok":false,"detail":"OPENAI_API_KEY not set",...}]}
+
+curl -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -H "X-Request-Id: demo-1" \
+  http://localhost:8000/v1/ai/generate -d '{
+    "messages": [{"role": "system", "content": "You are a friendly teacher for children."},
+                 {"role": "user", "content": "In one sentence, what does a microscope do?"}],
+    "max_tokens": 80, "temperature": 0.2}'
+# {"request_id":"demo-1","task":"general","language":"en","provider":"ollama","model":"ollama/qwen3-8b","provider_model":"qwen3:8b",
+#  "content":"A microscope makes tiny things look big and clear so we can see them better.","data":null,"finish_reason":"stop",
+#  "usage":{"input_tokens":39,"output_tokens":17},"cost_usd":null,"duration_ms":2077,"fallback_used":false,
+#  "attempts":[{"provider":"ollama","model":"ollama/qwen3-8b","status":"ok","duration_ms":2063}]}
+```
+Structured Arabic output (real response from qwen3:8b):
+```json
+POST /v1/ai/generate
+{"task": "structured", "language": "ar",
+ "messages": [{"role": "user", "content": "أعطني عنوانًا لدرس عن الخلية وثلاث كلمات مفتاحية."}],
+ "json_schema": {"type": "object", "properties": {"title": {"type": "string"}, "keywords": {"type": "array", "items": {"type": "string"}}},
+                 "required": ["title", "keywords"]}}
+→ "data": {"title": "الخلية والبنية الأساسية", "keywords": ["الخلية", "النواة", "العَصَب"]}
+```
+Other endpoints: `GET /v1/ai/models` (registry + `routable`/`allowed` for the caller), `GET /v1/ai/providers` (configured, priority, timeouts, circuit), `GET /v1/ai/usage?since=2026-12-01&limit=50` (totals, by model, recent). Full schemas: <http://localhost:8000/docs>.
+
+Engine usage (Python, from Phase 3 on):
+```python
+class LessonMeta(BaseModel):
+    title: str
+    keywords: list[str]
+
+res = request.app.state.gateway.generate(
+    GenerateRequest(messages=[...], language="ar"), policy, request_id, schema_model=LessonMeta)
+res.data  # validated dict, or GatewayError(invalid_output) after one repair round + fallbacks
+```
+
+### M.9 Configuration and local Ollama setup
+
+1. Install Ollama (<https://ollama.com>), then `ollama pull qwen3:8b` and `ollama pull qwen2.5:3b`.
+2. Optional: `OLLAMA_BASE_URL` (default `http://127.0.0.1:11434`; avoid `localhost` on Windows, which costs ~2 s per request).
+3. OpenAI: set `OPENAI_API_KEY` (and optionally `OPENAI_BASE_URL`).
+4. Bedrock: `pip install boto3` in the backend venv, set `AWS_REGION` plus standard AWS credentials, and enable model access for the registry's model ids.
+5. Restart the API. `GET /v1/ai/health` shows each provider's state. Model choices, priorities and timeouts live in `backend/models.toml` (or `GATEWAY_REGISTRY`).
+
+### M.10 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_foundation.py` | 7 | Phase 1 (unchanged, passing) |
+| `test_gateway_providers.py` | 30 | Protocol compliance (all adapters), Ollama/OpenAI via `httpx.MockTransport`, Bedrock via fake client: request shapes, Arabic byte-exactness, token mapping, error classification, timeouts, secret redaction |
+| `test_gateway_routing.py` | 28 | Registry validation, cost rules, language detection, capability/language/context filters, priority/default/preferred ordering, circuit/missing/unconfigured skipping, overrides and permissions, invalid model/provider |
+| `test_gateway_api.py` | 37 | Auth on all endpoints, English + Arabic generation, Unicode served unescaped, language hints, JSON parse/repair/fallback, Pydantic `schema_model`, timeout → fallback, rate-limit retry, reasoning timeout, all-fail error body, non-recoverable stop, truncation, circuit breaker, no silent switch on explicit model, usage rows, no payload storage, rejected requests metered, tenant isolation, introspection endpoints, no internals leaked |
+| `test_live_ollama.py` (opt-in) | 4 | Real qwen3:8b: English, Arabic, Arabic JSON via Pydantic, reasoning |
+
+Result: **102 passed, 4 skipped** (default run, ~2 s). **4/4 live passed** with `LIVE_OLLAMA=1` (~56 s).
+
+### M.11 Limitations (Phase 2)
+
+- OpenAI and Bedrock adapters are verified with mocks only. Live verification waits on credentials, and the model ids in the registry must be checked against your account.
+- No streaming or embeddings yet (Phase 7). No per-tenant budgets (Phase 8).
+- HTTP callers' `json_schema` is checked for top-level `required` keys only. Full validation is available to engines via `schema_model`.
+- Token estimate for the context filter is approximate (~2.5 chars/token).
+- Circuit breaker and missing-model state are per process (fine for one instance; move to Redis when scaling out).
+- Local reasoning is batch-grade on this GPU (up to ~6 min). Use a cloud model for interactive reasoning.
+- Arabic quality varies by model and by input form (diacritics). Grounding and per-model evaluation are required before learner-facing use (§M.3).

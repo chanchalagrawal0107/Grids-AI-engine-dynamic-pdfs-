@@ -25,7 +25,7 @@ def current_tenant(request: Request, conn: sqlite3.Connection = Depends(get_db))
     scheme, _, key = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not key:
         raise HTTPException(401, "Missing bearer API key", headers={"WWW-Authenticate": "Bearer"})
-    row = conn.execute("SELECT id, name FROM tenants WHERE api_key_hash = ?", (hash_key(key.strip()),)).fetchone()
+    row = conn.execute("SELECT id, name, ai_allow_override, ai_providers FROM tenants WHERE api_key_hash = ?", (hash_key(key.strip()),)).fetchone()
     if row is None:
         raise HTTPException(401, "Invalid API key", headers={"WWW-Authenticate": "Bearer"})
     return row

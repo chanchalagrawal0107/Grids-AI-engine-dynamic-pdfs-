@@ -1,7 +1,7 @@
 // Thin fetch wrapper for /v1. Dev-only: the tenant key lives in localStorage (README §K).
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  constructor(public status: number, message: string, public category?: string) {
     super(message);
   }
 }
@@ -29,7 +29,8 @@ export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
   const res = await fetch(path, { ...init, headers });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
-    throw new ApiError(res.status, body.detail ?? res.statusText);
+    // Gateway errors: {error: {category, message, request_id}}; auth/validation errors: {detail}.
+    throw new ApiError(res.status, body.error?.message ?? (typeof body.detail === "string" ? body.detail : res.statusText), body.error?.category);
   }
   return res.json();
 }
