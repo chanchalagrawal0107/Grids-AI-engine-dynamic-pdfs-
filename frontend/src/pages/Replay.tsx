@@ -1,16 +1,25 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { getDocument, getEvents, getJob, retryJob, type DocDetail, type Job, type JobEvent, type Unit } from "../api";
+import { getDocument, getEvents, getJob, retryJob, sectionCropUrl, type DocDetail, type Job, type JobEvent, type Section, type Unit } from "../api";
+import { KIND_ICON } from "../components/Activities";
 import LessonBoard from "../components/LessonBoard";
+import Preview from "../components/Preview";
 import { useDuration, useI18n, type MsgKey } from "../i18n";
 
-// The engine's work, step by step (Recordings 1 & 2, steps 1-3), rebuilt from the job's event log.
+// The engine's work, step by step (Recording 1, steps 1-6), rebuilt from the job's event log.
 const STEPS: { key: MsgKey; engine: string[] }[] = [
   { key: "step_open", engine: ["open"] },
   { key: "step_read", engine: ["read", "identify"] },
   { key: "step_segment", engine: ["segment", "index"] },
+  { key: "step_cut", engine: ["cut"] },
+  { key: "step_create", engine: ["create"] },
+  { key: "step_book", engine: [] },
 ];
+const KINDS = ["quiz", "game", "video", "listen", "dialogue"] as const;
 const visualStep = (engineStep: string | null) => Math.max(0, STEPS.findIndex((s) => engineStep && s.engine.includes(engineStep)));
-const DELAY: Record<string, number> = { page_opened: 70, page_read: 550, page_flagged: 550, identified: 1800, segmented: 2600, step_started: 450 };
+const DELAY: Record<string, number> = { page_opened: 70, page_read: 550, page_flagged: 550, identified: 1800, segmented: 2600, step_started: 450, page_cut: 1500, section_created: 600, book_ready: 800 };
+
+type CutSection = Pick<Section, "id" | "kind" | "reason" | "title" | "bbox">;
+type Created = { section_id: string; page: number; label: string; kind: Section["kind"]; title: string; content: Section["content"] };
 
 type View = {
   total: number;
@@ -22,10 +31,13 @@ type View = {
   lessons: number;
   step: string | null;
   finished: boolean;
+  cuts: { page: number; label: string; sections: CutSection[] }[];
+  created: Created[];
+  counts: Record<string, number> | null;
 };
 
 function reduce(events: JobEvent[]): View {
-  const v: View = { total: 0, opened: new Set(), read: new Map(), flagged: new Map(), identity: null, units: null, lessons: 0, step: null, finished: false };
+  const v: View = { total: 0, opened: new Set(), read: new Map(), flagged: new Map(), identity: null, units: null, lessons: 0, step: null, finished: false, cuts: [], created: [], counts: null };
   for (const e of events) {
     if (e.kind === "step_started") v.step = e.step;
     else if (e.kind === "pages_total") v.total = e.data.count;
@@ -34,6 +46,9 @@ function reduce(events: JobEvent[]): View {
     else if (e.kind === "page_flagged") v.flagged.set(e.data.page, e.data as any);
     else if (e.kind === "identified") v.identity = e.data;
     else if (e.kind === "segmented") [v.units, v.lessons] = [e.data.units, e.data.lessons];
+    else if (e.kind === "page_cut") v.cuts.push(e.data as any);
+    else if (e.kind === "section_created") v.created.push(e.data as any);
+    else if (e.kind === "book_ready") v.counts = e.data.counts;
     else if (e.kind === "job_finished") v.finished = true;
   }
   return v;
@@ -89,7 +104,7 @@ export default function Replay({ docId }: { docId: string }) {
   }, [cursor, events, paused]);
 
   const view = useMemo(() => reduce(events.slice(0, cursor)), [events, cursor]);
-  const current = visualStep(view.step);
+  const current = view.counts && view.finished ? 5 : visualStep(view.step);
   const running = job?.status === "queued" || job?.status === "running";
   const done = !running && cursor >= events.length && events.length > 0;
 
@@ -131,7 +146,7 @@ export default function Replay({ docId }: { docId: string }) {
       )}
 
       <div className="stage">
-        {current < 2 || !view.units ? (  /* keep the pages visible until the lesson split arrives */
+        {current < 2 || (current === 2 && !view.units) ? (  /* keep the pages visible until the lesson split arrives */
           <>
             <div className="thumb-grid" aria-label={t("pages")}>
               {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
@@ -179,7 +194,7 @@ export default function Replay({ docId }: { docId: string }) {
               )}
             </aside>
           </>
-        ) : (
+        ) : current === 2 ? (
           <div className="stage-board">
             {view.units && <LessonBoard units={view.units} pages={pages} />}
             {view.units && (
@@ -188,11 +203,18 @@ export default function Replay({ docId }: { docId: string }) {
               </p>
             )}
           </div>
+        ) : current === 3 ? (
+          <CutView cut={view.cuts[view.cuts.length - 1]} pages={pages} />
+        ) : current === 4 ? (
+          <CreateView item={view.created[view.created.length - 1]} docId={docId} token={doc.image_token} />
+        ) : (
+          <BookView counts={view.counts ?? {}} cut={view.cuts.find((c) => c.sections.length >= 4) ?? view.cuts[0]} pages={pages} docId={docId}
+                    onRestart={() => setCursor(0)} />
         )}
       </div>
 
       <div className="replay-controls">
-        {done && (
+        {done && !view.counts && (
           <a className="btn primary" href={`#/books/${docId}`}>
             {t("openBook")}
           </a>
@@ -205,5 +227,85 @@ export default function Replay({ docId }: { docId: string }) {
         </button>
       </div>
     </section>
+  );
+}
+
+function PageWithBoxes({ page, sections }: { page?: DocDetail["pages"][number]; sections: CutSection[] }) {
+  const { t } = useI18n();
+  if (!page) return null;
+  return (
+    <div className="book-page replay-page" style={{ aspectRatio: `${page.width} / ${page.height}` }} dir="ltr">
+      <img src={page.image_url} alt={t("pageN", { n: page.label })} />
+      {sections.map((s, i) => (
+        <div key={s.id} className={`overlay static k-${s.kind}`} style={{ left: `${(s.bbox[0] / page.width) * 100}%`, top: `${(s.bbox[1] / page.height) * 100}%`,
+          width: `${((s.bbox[2] - s.bbox[0]) / page.width) * 100}%`, height: `${((s.bbox[3] - s.bbox[1]) / page.height) * 100}%`, animationDelay: `${i * 120}ms` }}>
+          <span className={`kind-badge k-${s.kind}`}>{KIND_ICON[s.kind]} {t(`kind_${s.kind}` as MsgKey)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CutView({ cut, pages }: { cut?: View["cuts"][number]; pages: DocDetail["pages"] }) {
+  const { t } = useI18n();
+  if (!cut) return null;
+  return (
+    <div className="stage-two">
+      <PageWithBoxes page={pages.find((p) => p.page === cut.page)} sections={cut.sections} />
+      <div className="grow">
+        <h2 className="stage-title">{t("cutTitle")}</h2>
+        <ul className="cut-cards">
+          {cut.sections.map((s) => (
+            <li key={s.id} className={`cut-card k-${s.kind}`}>
+              <span className={`kind-badge k-${s.kind}`}>{KIND_ICON[s.kind]} {t(`kind_${s.kind}` as MsgKey)}</span>
+              <div>
+                <b dir="auto">{s.title}</b>
+                <p className="muted small">{t(`reason_${s.reason}` as MsgKey)}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+function CreateView({ item, docId, token }: { item?: Created; docId: string; token: DocDetail["image_token"] }) {
+  const { t } = useI18n();
+  if (!item) return null;
+  return (
+    <div className="stage-two became-row" key={item.section_id}>
+      <div className="became-source">
+        <p className="muted">{t("becameTitle", { n: item.label })}</p>
+        <img className={`crop k-${item.kind}`} src={sectionCropUrl(docId, item.section_id, token)} alt="" />
+      </div>
+      <div className="became-arrow">{t("became")} {document.documentElement.dir === "rtl" ? "←" : "→"}</div>
+      <Preview kind={item.kind} title={item.title} content={item.content} cropUrl={sectionCropUrl(docId, item.section_id, token)} />
+    </div>
+  );
+}
+
+function BookView({ counts, cut, pages, docId, onRestart }: { counts: Record<string, number>; cut?: View["cuts"][number]; pages: DocDetail["pages"]; docId: string; onRestart: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="stage-two">
+      {cut && <PageWithBoxes page={pages.find((p) => p.page === cut.page)} sections={cut.sections} />}
+      <div className="grow book-summary">
+        <h2 className="stage-title">{t("bookTitle")}</h2>
+        <div className="count-tiles">
+          {KINDS.map((k) => (
+            <div key={k} className={`count-tile k-${k}`}>
+              <strong>{counts[k] ?? 0}</strong>
+              <span>{t(`kind_${k}` as MsgKey)}</span>
+            </div>
+          ))}
+        </div>
+        <div className="row">
+          <a className="btn primary" href={`#/books/${docId}/read`}>{t("openForKids")}</a>
+          <a className="btn ghost-red" href={`#/books/${docId}`}>{t("reviewLesson")}</a>
+          <button className="btn ghost-red" onClick={onRestart}>{t("fromStart")}</button>
+        </div>
+      </div>
+    </div>
   );
 }

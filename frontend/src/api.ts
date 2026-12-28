@@ -69,12 +69,16 @@ export type PageInfo = {
   is_scanned: boolean;
   thumb_url: string;
   image_url: string;
+  width: number;
+  height: number;
+  text: string;
 };
 
 export type Lesson = { id?: string; title: string; start_page: number; end_page: number };
 export type Unit = { id?: string; title: string; start_page: number; end_page: number; lessons: Lesson[] };
 
 export type DocDetail = DocSummary & {
+  image_token: { exp: number; sig: string };
   pages: PageInfo[];
   outline: Unit[];
   identity_meta: Record<string, unknown>;
@@ -98,4 +102,56 @@ export function uploadDocument(file: File) {
   const body = new FormData();
   body.append("file", file);
   return api<{ duplicate: boolean; document: DocSummary }>("/v1/documents", { method: "POST", body });
+}
+
+export type Kind = "dialogue" | "video" | "listen" | "game" | "quiz";
+export type Slide = { label: string; narration: string };
+export type QuizQ = { question: string; options: string[]; answer: number; explanation: string };
+export type DialogueQ = { question: string; idea: string | null; choices: string[] };
+export type SectionContent = {
+  slides?: Slide[];
+  text?: string;
+  sentences?: string[];
+  columns?: string[];
+  pairs?: { left: string; right: string }[];
+  questions?: (QuizQ | DialogueQ)[];
+};
+export type Section = {
+  id: string;
+  page: number;
+  kind: Kind;
+  reason: string;
+  title: string;
+  heading: string;
+  lang: string | null;
+  bbox: [number, number, number, number];
+  status: string;
+  lesson_id: string | null;
+  content: SectionContent | null;
+  generator: string | null;
+  ai_generated: boolean;
+  crop_url: string;
+};
+export type Progress = { learner: string; completed: Record<string, number | null>; lessons: Record<string, { done: number; total: number; stars: number }> };
+
+export const listSections = (id: string) => api<{ sections: Section[] }>(`/v1/documents/${id}/sections`).then((r) => r.sections);
+export const getProgress = (id: string, learner: string) => api<Progress>(`/v1/documents/${id}/progress?learner=${learner}`);
+export const putProgress = (id: string, learner: string, sectionId: string, score: number | null) =>
+  api<Progress>(`/v1/documents/${id}/progress`, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ learner, section_id: sectionId, score }) });
+export const explainSection = (id: string, sid: string) => api<{ explanation: string; lang: string }>(`/v1/documents/${id}/sections/${sid}/explain`, { method: "POST" });
+export const processDocument = (id: string) => api<{ job: { id: string } }>(`/v1/documents/${id}/process`, { method: "POST" });
+export const sectionCropUrl = (docId: string, sid: string, token: { exp: number; sig: string }) => `/v1/documents/${docId}/sections/${sid}/image?exp=${token.exp}&sig=${token.sig}`;
+
+/** Pseudonymous learner id kept on this device (no personal data). */
+export function learnerId(): string {
+  try {
+    let id = localStorage.getItem("learner");
+    if (!id) {
+      id = "l-" + crypto.randomUUID();
+      localStorage.setItem("learner", id);
+    }
+    return id;
+  } catch {
+    return "l-anonymous-device";
+  }
 }

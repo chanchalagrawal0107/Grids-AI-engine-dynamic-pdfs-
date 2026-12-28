@@ -12,6 +12,7 @@ from .config import VERSION, Settings
 from .db import connect, get_db, migrate
 from .documents.api import router as documents_router
 from .documents.pipeline import make_ingest_handler
+from .learning.api import router as learning_router
 from .gateway.api import router as gateway_router
 from .gateway.providers import build_providers
 from .gateway.registry import Registry
@@ -48,6 +49,7 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
     app.state.jobs.start()
     app.include_router(gateway_router)
     app.include_router(documents_router)
+    app.include_router(learning_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

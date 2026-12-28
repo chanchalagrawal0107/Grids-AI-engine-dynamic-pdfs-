@@ -35,6 +35,9 @@ class Storage:
     def page_image(self, tenant_id: str, document_id: str, page_no: int, size: str) -> Path:
         return self.doc_dir(tenant_id, document_id) / "pages" / f"{page_no:04d}-{size}.png"
 
+    def section_image(self, tenant_id: str, document_id: str, section_id: str) -> Path:
+        return self.doc_dir(tenant_id, document_id) / "sections" / f"{section_id}.png"
+
     def delete_document(self, tenant_id: str, document_id: str) -> None:
         shutil.rmtree(self.doc_dir(tenant_id, document_id), ignore_errors=True)
 

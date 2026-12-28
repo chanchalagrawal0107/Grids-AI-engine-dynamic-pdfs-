@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { deleteDocument, getDocument, searchDocument, type DocDetail, type SearchHit } from "../api";
+import { deleteDocument, getDocument, listSections, processDocument, searchDocument, type DocDetail, type SearchHit, type Section } from "../api";
+import { KIND_ICON } from "../components/Activities";
 import LessonBoard from "../components/LessonBoard";
 import { useI18n, type MsgKey } from "../i18n";
 
@@ -9,9 +10,11 @@ export default function Book({ docId }: { docId: string }) {
   const [error, setError] = useState("");
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<SearchHit[] | null>(null);
+  const [sections, setSections] = useState<Section[] | null>(null);
 
   useEffect(() => {
     getDocument(docId).then(setDoc, (e) => setError(String(e.message ?? e)));
+    listSections(docId).then(setSections, () => setSections([]));
   }, [docId]);
 
   if (error) return <p className="card notice error">{error}</p>;
@@ -40,8 +43,22 @@ export default function Book({ docId }: { docId: string }) {
             <span>{doc.lessons} {t("lessons")}</span>
             <span className={`badge st-${doc.status}`}>{t(`status_${doc.status}` as MsgKey)}</span>
           </p>
+          {sections && sections.length > 0 && (
+            <p className="facts">
+              {(["video", "listen", "dialogue", "game", "quiz"] as const).map((k) => (
+                <span key={k} className={`kind-badge k-${k}`}>{KIND_ICON[k]} {sections.filter((s) => s.kind === k).length} {t(`kind_${k}` as MsgKey)}</span>
+              ))}
+            </p>
+          )}
           <div className="row">
-            <a className="btn primary" href={`#/books/${docId}/replay`}>
+            {sections && sections.length > 0 ? (
+              <a className="btn primary" href={`#/books/${docId}/read`}>{t("openForKids")}</a>
+            ) : (
+              <button className="btn primary" onClick={() => processDocument(docId).then(() => (location.hash = `#/books/${docId}/replay`))}>
+                {t("buildActivities")}
+              </button>
+            )}
+            <a className="btn ghost-red" href={`#/books/${docId}/replay`}>
               {t("watchEngine")}
             </a>
             <button

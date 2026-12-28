@@ -100,13 +100,14 @@ def get_document(document_id: str, request: Request, tenant=Depends(current_tena
         "page": p["page_no"], "label": p["label"], "lang": p["lang"], "page_type": p["page_type"], "summary": p["summary"],
         "flags": json.loads(p["flags"]), "is_scanned": bool(p["is_scanned"]), "quality": p["quality"], "width": p["width"], "height": p["height"],
         "thumb_url": _image_url(d["id"], p["page_no"], "thumb", token), "image_url": _image_url(d["id"], p["page_no"], "page", token),
+        "text": p["text"],
     } for p in conn.execute("SELECT * FROM pages WHERE document_id = ? ORDER BY page_no", (d["id"],))]
     lessons = conn.execute("SELECT * FROM lessons WHERE document_id = ? ORDER BY ord", (d["id"],)).fetchall()
     units = [{
         "id": u["id"], "ord": u["ord"], "title": u["title"], "start_page": u["start_page"], "end_page": u["end_page"],
         "lessons": [{"id": l["id"], "ord": l["ord"], "title": l["title"], "start_page": l["start_page"], "end_page": l["end_page"]} for l in lessons if l["unit_id"] == u["id"]],
     } for u in conn.execute("SELECT * FROM units WHERE document_id = ? ORDER BY ord", (d["id"],))]
-    return {**_summary(conn, request, d), "identity_meta": json.loads(d["identity_meta"] or "{}"),
+    return {**_summary(conn, request, d), "image_token": token, "identity_meta": json.loads(d["identity_meta"] or "{}"),
             "outline_meta": json.loads(d["outline_meta"] or "{}"), "pages": pages, "outline": units}
 
 

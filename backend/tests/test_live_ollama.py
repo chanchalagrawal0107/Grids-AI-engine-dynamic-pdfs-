@@ -64,7 +64,7 @@ def test_reasoning(live_gw):
 
 
 def test_ingest_demo_book_end_to_end(tmp_path):
-    """Phase 3 acceptance on real qwen3: upload -> open/read/identify/segment/index -> searchable, cited structure (~2 min)."""
+    """Phase 3+4 acceptance on real qwen3: upload -> structure, search index and playable activities (~9-10 min)."""
     from pathlib import Path
 
     from fastapi.testclient import TestClient
@@ -82,7 +82,7 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     c, h = TestClient(app), {"Authorization": f"Bearer {key}"}
     book = Path(__file__).resolve().parents[1] / "demo" / "science-and-life-part-1.pdf"
     doc = c.post("/v1/documents", files={"file": (book.name, book.read_bytes(), "application/pdf")}, headers=h).json()["document"]
-    app.state.jobs.drain(900)
+    app.state.jobs.drain(1800)
     d = c.get(f"/v1/documents/{doc['id']}", headers=h).json()
     assert d["status"] == "needs_review" and d["flagged_pages"] == 1  # the scanned worksheet
     assert (d["grade"], d["part"], d["units"], d["lessons"]) == (8, 1, 3, 8)
@@ -90,3 +90,10 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     assert re.search(r"[؀-ۿ]", d["pages"][15]["summary"])  # Arabic page summarised in Arabic
     hits = c.get(f"/v1/documents/{doc['id']}/search", params={"q": "الكتل الهوائية"}, headers=h).json()["results"]
     assert hits[0]["page"] == 16
+    # Phase 4: activities built by rules + the real model, all ready, model-written ones validated or fallen back
+    secs = c.get(f"/v1/documents/{doc['id']}/sections", headers=h).json()["sections"]
+    kinds = {k: sum(s["kind"] == k for s in secs) for k in ("video", "game", "quiz", "dialogue", "listen")}
+    assert all(s["status"] == "ready" for s in secs) and kinds["video"] == 7 and kinds["game"] == 5 and kinds["quiz"] >= 6
+    assert sum(s["generator"] == "llm" for s in secs) >= 15
+    quiz = next(s for s in secs if s["page"] == 18 and s["kind"] == "quiz")
+    assert quiz["content"]["questions"][0]["options"] == ["صحراء حارة", "محيط بارد", "يابسة باردة"]  # printed choices kept

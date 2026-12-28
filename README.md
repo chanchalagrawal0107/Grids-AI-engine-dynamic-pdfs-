@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 3 — Document Intelligence ✓ (awaiting review) · next: Phase 4 Learning Content & Games | 2026-12-28 |
+| In development | Phase 4 — Learning Content & Games ✓ (awaiting review) · next: Phase 5 AI Tutor | 2026-12-28 |
 
 ---
 
@@ -26,6 +26,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [L. Known limitations and open questions](#l-known-limitations-and-open-questions)
 - [M. Unified AI Gateway — implementation (Phase 2)](#m-unified-ai-gateway--implementation-phase-2)
 - [N. Document Intelligence — implementation (Phase 3)](#n-document-intelligence--implementation-phase-3)
+- [O. Learning Content & Games — implementation (Phase 4)](#o-learning-content--games--implementation-phase-4)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -186,6 +187,56 @@ Same book (96 pages in this run). The header reads *"إعادة لما فعله 
 | C5 | Recordings use a warm cream/ink/red/green/yellow kids palette. The PDF references the iBook palette (indigo/navy/pale blue) | Follow the recordings for the learner UI (explicit instruction: follow the visual references). All colours are CSS tokens so a brand theme can swap them |
 | C6 | R1 video slides use external Wikimedia Commons images. The PDF requires owned/licensed assets with provenance | Default to **book crops**. External images are optional, limited to public-domain/CC sources, and the **licence and attribution are stored with the asset** |
 
+### B.5 Recording 3 — "Matn: any PDF → an interactive book" (8 min 6 s, analysed 2026-12-28)
+
+Like Recordings 1–2, this is a **silent product demo**. The audio is the product's own generated narration: an explainer voice-over and a **two-voice dialogue between Hala and Zaid in colloquial Palestinian Arabic**. The document is **not a school textbook**: it is the Palestinian Labour Law No. 7 of 2000 (42 pages, 10 chapters). The product is branded **متن (Matn)**.
+
+| ID | Requirement | Evidence (on screen) |
+|---|---|---|
+| R3-01 | Upload **any PDF** (drag anywhere / choose file). The user **chooses which outputs to add** and **sees the cost before starting** | Landing: "ارفع أي PDF، وافتحه كتابًا تتفاعل معه… تتقلّب صفحاته كما هي، وتضيف إليها ما تختار: شرحًا برسوم ومحاكاة، وأسئلة، وحوارًا مسموعًا، وفيديو. ترى التكلفة قبل أن تبدأ." ("Upload any PDF and open it as a book you interact with… its pages flip as they are, and you add what you choose: explanation with drawings and simulations, questions, an audio dialogue and video. See the cost before you start.") |
+| R3-02 | **Book home**: generated cover, a one-paragraph summary, "Continue reading", and an outputs menu with counts | Explanation 10 chapters · 30 drawings/analyses · 7 simulations. Watch & listen: video 3:45, dialogue 5:26, 10 chapter dialogues. Mind map: 34 ideas, 44 relations. Practice: 63 questions. Files |
+| R3-03 | **Flip-book reader**: original pages flip as they are, with **generated pages inserted** (contents page, chapter openers with key questions, chapter quizzes, comparison tables, decision flows, calculators, mind-map page, "The book ended"). Chapter tabs on the edge, page slider, index, zoom, large-text mode, page indicator "page 8 of 42" | Book tab frames 0:12–7:22 |
+| R3-04 | **Watch & listen**: a book overview **video** (slides with title + bullets, 3:45) and **audio dialogues**, one for the book (5:26) and **one per chapter (10)**, between **two voices (Hala & Zaid)**, colloquial, with waveform, transcript and a floating subtitle bar showing the speaker | 0:22–1:12 and 7:12 |
+| R3-05 | **Explanation (الشرح)**: per-chapter explainer articles (tags, reading time, sections), with "listen to the dialogue / open in the book / full text" links | 2:37, 7:27 |
+| R3-06 | **Interactive simulations and visual explainers** grounded in the text, citing article and page ("المادة 68، صفحة 17", "Article 68, page 17"). Examples: compensation calculator (slider + chart), "build a week and see where it breaks the law", salary-deduction limit calculator, fine calculator, penalty decision tree, and a full **scrollytelling 3D story** ("Working hours and leave": 168 h → 45 h → 5 h then a break → overtime ×1.5 → weekly rest → "draw your week, the law checks with you" → annual leave by years → special leave → "you are now the labour inspector") | 2:12–4:22, 4:32–6:37 |
+| R3-07 | **Mind map**: 10 chapter columns, idea nodes and relations, interactive highlighting of a path | 6:57–7:22 |
+| R3-08 | **Practice (تدرّب)**: a 63-question bank, filter by chapter, "start a round of 10 questions", **mastery per chapter**, explanation after each answer | 7:42–7:52 |
+| R3-09 | **Files**: offline website (ZIP), book video (MP4), audio dialogues (MP3), full text (Markdown), original PDF with content annotated, structured content (JSON), all images (ZIP) | 8:02 |
+| R3-10 | **Ask the book** (اسأل الكتاب) entry in the explainer header; "full text" view | scrollytelling header |
+| R3-11 | Legal structure: chapters (فصل) and **articles (مادة)** with article-level citations | citations throughout |
+
+**Relation to Recordings 1–2 and the PDF.** R3 is the **general-audience, any-document** face of the same engine:
+- **Shared:** a book identified and split into chapters, Hala as narrator, quizzes, video, a grounded explanation.
+- **New features the PDF already lists:** concept maps / knowledge trees, interactive exercises, cost estimate before generation, HTML/JSON/PDF/MP3/MP4 exports (E03–E05).
+- **Genuinely new:** user-selectable outputs with a cost preview, two-voice colloquial dialogues, inserted-page flip-book, chapter explainer articles, simulations/scrollytelling, a practice bank with mastery, an offline website export, and article-level citations.
+
+**Conflicts with earlier recordings (recommended interpretation):**
+- **C7 · Reader:** R1 overlays activities **on** original pages; R3 **inserts** generated pages between them. *Recommendation:* support both as reader modes. Children's textbooks use overlays (R1); general documents use inserted pages (R3). The section/activity data model already serves both.
+- **C8 · Persona:** R1/R2 address 12–14 year olds; R3 addresses adults in colloquial dialect. *Recommendation:* a per-document **audience** setting (child / student / general / professional) that drives prompts, tone and the dialect of dialogues.
+
+### B.6 Gap analysis after Phase 4 (are we on the right path?)
+
+| Area | State after Phase 4 | R3 gap |
+|---|---|---|
+| Gateway, job engine, replay, grounding, tenant isolation | ✓ reusable as-is | — |
+| Ingestion and structure | ✓ any PDF; LLM outline + grounding; chapters (الفصل) supported | article-level (مادة) structure and citations; audience setting |
+| Upload flow | processes everything immediately | **choose outputs + cost estimate before starting** |
+| Reader | R1 overlay reader ✓ | inserted-page flip-book mode, chapter tabs, zoom/large text, index |
+| Activities | quiz / game / dialogue / listen / video ✓ | chapter quiz pages, practice bank with rounds + mastery |
+| Explanations | "I didn't understand" re-explanation ✓ | chapter explainer articles |
+| Visual explainers | — | template-based simulations (calculator, rule checker, comparison, decision flow); scrollytelling is the hardest |
+| Voice / video | browser voice ✓; lesson video planned (Phase 6) | **two-voice dialogue podcasts** (Hala & Zaid, dialect), book overview video |
+| Knowledge map | — | mind map (ideas + relations) |
+| Exports | — | offline website ZIP, MP4, MP3, Markdown, annotated PDF, JSON, images |
+| Ask the book | planned (Phase 5 tutor) | ✓ same feature |
+
+**Verdict:** the architecture and Phases 0–4 are on the right path. Everything built is reused by R3. R3 widens the product rather than contradicting it. The remaining roadmap needs re-planning to include the R3 outputs. A **proposed** re-plan (pending product-owner approval):
+- **Phase 5** Tutor / Ask the book.
+- **Phase 6** Studio: word-timed voices, lesson video, book overview video, **two-voice dialogues**.
+- **Phase 7** Knowledge outputs: book home with summary/cover, chapter explanations, mind map, practice bank with mastery.
+- **Phase 8** Matn shell: any-document mode with audience setting, output selection + cost estimate, inserted-page flip-book, article citations, exports/offline site, template simulations.
+- **Phase 9** Integration, testing and pilot readiness.
+
 ---
 
 ## C. Consolidated technical requirements
@@ -298,17 +349,17 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** 38 new automated tests plus a live end-to-end test (§N.7). Arabic and English extraction word accuracy is 100% against the source text.
 10. **DoD:** met. Open items are listed in §N.8.
 
-### Phase 4 — Learning Content & Games (E04; R1 steps ④–⑥ + the reader)
+### Phase 4 — Learning Content & Games (E04; R1 steps ④–⑥ + the reader) ✓
 1. **Objective:** every page becomes playable sections in an interactive book for children.
-2. **Features:** section segmentation from Phase 3 blocks (bbox, type ∈ dialogue/video/listen/game/quiz, title, rationale). Generators per type: narrated video slides from book crops, listen text, dialogue questions, matching game, MCQ quiz with feedback and rationale. Schema validation and grounding to the source blocks. Page/lesson activity counts. Learner progress and stars. The reader UI. **Narration:** "Read to me" and section audio with word highlighting, using the browser's speech engine until a server TTS with word timings exists (Phase 6), and labelled as such.
-3. **Tasks:** migrations `sections`, `progress`. Prompts `segment_page`, `gen_*`. Section crops rendered from page images. Regenerate one section. Endpoints for sections, section content and progress. Replay steps ④–⑥ appended to the ingest job (or a follow-up job).
-4. **Frontend:** replay steps ④–⑥ (section cards, source → result, type counts, Open for kids / Review lesson / From start). Reader: two-page spread, overlays + badges + ✓, header and page indicator, side panel (Hala, lesson stars, Read to me, sections list, Talk to Hala entry), modals ×5, "I didn't understand", Hala expressions (original SVG avatar).
-5. **Backend:** `app/learning/*`.
-6. **AI/ML:** section typing (heuristics from block kinds + LLM), diacritised learner text, answer keys + rationales, verification that every generated fact is supported by the section's source text.
+2. **Features (built):** deterministic section cutting from Phase 3 blocks, with a recorded reason per section. Activities: listen and game from rules (book text and table pairs). Video, quiz and dialogue from the model, validated against the source with deterministic fallbacks. Section crops. Single-section regenerate. "I didn't understand" re-explanation. Learner progress and lesson stars. Replay steps ④–⑥. The full reader with Teacher Hala and five activity pop-ups. Browser-voice narration with word highlighting (labelled; server voices in Phase 6).
+3. **Tasks:** see §O. Migration `0004_learning.sql`. `app/learning/{cut,generate,steps,api}.py`. Pipeline steps `cut`, `create`. Frontend `pages/Reader.tsx`, `components/{Activities,Preview,Hala}.tsx`, `speech.tsx`, `reader.css`.
+4. **Frontend:** reader (spread, overlays, side panel, Read to me, karaoke bar), pop-ups ×5, replay ④–⑥, book page activity counts and Open for kids.
+5. **Backend:** `/v1/documents/{id}/sections*`, `/progress`, `/process` (§O.5).
+6. **AI/ML:** prompt version `p4.1`. Grounding checks for every model-written activity. Unsupported explanations are dropped. Unsupported terms are recorded for educator review.
 7. **Dependencies:** Phase 3.
-8. **Output:** the R1 reader flow is playable end to end on the demo book.
-9. **Validation:** schema and grounding tests per generator, golden-page fixtures, progress → stars logic, live generation on the demo book, UI walkthrough against the R1 frames.
-10. **DoD:** R1-05…R1-21 demonstrable on the demo book.
+8. **Output:** the demo book becomes 55 activities on local qwen3 (7 videos, 5 games, 11 quizzes, 3 dialogues, 29 listens).
+9. **Validation:** 12 new tests plus an extended live test. Real-model run with screenshots of every screen.
+10. **DoD:** R1-05…R1-21 demonstrable. Gaps are listed in §O.8.
 
 ### Phase 5 — AI Tutor: Teacher Hala (E02 text slice)
 1. **Objective:** "Talk to Teacher Hala", grounded in the book.
@@ -435,8 +486,8 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET /v1/documents/{id}/pages/{n}` · `GET /v1/documents/{id}/pages/{n}/image` | 3 ✓ | page blocks · signed page raster |
 | `GET /v1/documents/{id}/search?q=` | 3 ✓ | cited keyword search (AR/EN normalised) |
 | `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events` · `POST /v1/jobs/{id}/retry` | 3 ✓ | status · replay log · resume |
-| `GET /v1/documents/{id}/pages/{n}/sections` · `POST .../sections/{sid}/regenerate` | 4 | sections + content (planned) |
-| `GET/PUT /v1/progress` | 4 | learner progress |
+| `GET /v1/documents/{id}/sections` · `GET .../sections/{sid}/image` · `POST .../sections/{sid}/regenerate` · `POST .../sections/{sid}/explain` | 4 ✓ | activities · signed crop · rebuild one · "I didn't understand" |
+| `GET/PUT /v1/documents/{id}/progress` · `POST /v1/documents/{id}/process` | 4 ✓ | learner progress + stars · (re)run the pipeline |
 | `POST /v1/tts` | 4/6 | narration + word marks (cached, planned) |
 | `POST /v1/documents/{id}/lessons/{lid}/video` · `POST /v1/videos/{vid}/scenes/{n}/retry` | 6 | lesson video (planned) |
 | `POST /v1/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` | 5 | Hala chat (planned) |
@@ -493,7 +544,7 @@ Target layout. Folders are created in the phase that needs them; there are no em
 │   │   ├── jobs.py  storage.py  text.py   # (P3) job runner/events · tenant files + signed URLs · AR/EN text utils
 │   │   ├── gateway/            # (P2) E01
 │   │   ├── documents/          # (P3) E03
-│   │   ├── learning/           # (P4) E04
+│   │   ├── learning/           # (P4) E04: cut.py (sections) · generate.py (activities + grounding) · steps.py · api.py
 │   │   ├── studio/             # (P6) E05
 │   │   └── tutor/              # (P7) E02
 │   └── tests/
@@ -553,9 +604,13 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Library UI · [x] Upload · [x] Engine replay ①–③ (live + replay) · [x] Book page (lessons, search, flagged pages)
   - [x] 38 new tests + live end-to-end test · [x] Real E2E on local qwen3 with screenshots
   - Not done: OCR of scanned pages (no OCR engine or vision model installed; pages are flagged instead)
-- [ ] **Phase 4 — Learning Content & Games**
-  - [ ] Section segmentation + typing · [ ] Generators ×5 + schemas + grounding · [ ] Section crops · [ ] Regenerate · [ ] Progress API
-  - [ ] Replay ④–⑥ · [ ] Reader spread + overlays · [ ] Side panel · [ ] Modals ×5 · [ ] Stars · [ ] Hala avatar · [ ] Narration (browser speech, labelled)
+- [x] **Phase 4 — Learning Content & Games** (validated 2026-12-28; awaiting review)
+  - [x] Section cutting with explainable reasons · [x] Listen/game from rules · [x] Video/quiz/dialogue via gateway + grounding + fallback
+  - [x] Section crops (signed) · [x] Regenerate one section · [x] "I didn't understand" re-explanation · [x] Progress + stars API
+  - [x] Replay ④–⑥ · [x] Reader spread + overlays + ✓ · [x] Side panel (Hala, stars, Read to me, sections) · [x] Pop-ups ×5 · [x] Original Hala avatar
+  - [x] Browser-voice narration with word highlighting (labelled) · [x] Arabic spreads RTL · [x] Deep link to an activity
+  - [x] 12 new tests + live acceptance · [x] Real-model E2E with screenshots
+  - Not done: "Talk to Teacher Hala" chat (Phase 5) · server voices with word timings and per-device caching (Phase 6) · automatic diacritisation of generated Arabic
 - [ ] **Phase 5 — AI Tutor (Teacher Hala)**
   - [ ] Gateway streaming + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
 - [ ] **Phase 6 — Grids AI Studio (lesson video)**
@@ -676,12 +731,13 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 | Q3 | Which **cloud credentials** will be available (AWS Bedrock/Polly, OpenAI, Gemini)? | Local Ollama for development. Cloud adapters are built and contract-tested with stubs |
 | Q4 | Hala's voice: is a specific voice required? | AWS Polly Arabic neural voice (supports word speech marks) |
 | Q5 | Is the engine replay a learner-facing showcase or an admin/teacher tool? | Teacher/admin view, reachable from the book card. The kids' reader is separate |
+| Q7 | **Recording 3 (Matn, any PDF)**: adopt the proposed re-plan of Phases 5–9 (§B.6)? Is Matn the same product as the kids' book, or a separate mode/brand? | Pending: recommended as one engine with two reader modes and an audience setting |
 | Q6 | The grade picker before "Grade 8 · choose semester" is not shown | Grades 1–12 list, filtered to grades that have books |
 
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
-- Document Intelligence limitations are listed in §N.8.
+- Document Intelligence limitations are listed in §N.8; Learning Content limitations in §O.8.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -1002,3 +1058,103 @@ All of these are tenant-scoped. Another tenant gets **404** (tested), and a sign
 - Search is keyword-only (FTS5). Vector/hybrid retrieval arrives with the tutor (Phase 5).
 - Single worker thread and local files (pilot scale).
 - Page summaries are generated in the page's language only; bilingual summaries would double model time.
+
+---
+
+## O. Learning Content & Games — implementation (Phase 4)
+
+**Implemented and validated (2026-12-28).** After a book is understood, the engine cuts every page into sections, turns each into an activity, and opens an interactive book for children with Teacher Hala (Recording 1, steps ④–⑥ and the reader).
+
+### O.1 Pipeline additions
+
+The ingest job now has 7 steps: `open → read → identify → segment → index → cut → create`.
+
+- Every step is **idempotent**, and a skipped step **re-emits its events** from stored data, so any job's log fully describes the book and the replay always works.
+- `POST /v1/documents/{id}/process` upgrades a book processed before Phase 4. The finished steps make no model calls (tested).
+
+### O.2 Cutting pages into sections (`app/learning/cut.py`, deterministic)
+
+| Source on the page | Activity | Recorded reason (shown as the rationale) |
+|---|---|---|
+| Figure or image (+ caption, labels) | **video** | `picture_needs_explaining` |
+| Table whose columns form distinct pairs | **game** (matching) | `pairs_to_match`. Left = first all-distinct column; right = first later distinct descriptive column, else the last distinct one (formula tables) |
+| Table without usable pairs (e.g. Yes/No comparison) | **quiz** | `table_to_check` |
+| Definition box | **listen** | `key_term` |
+| Paragraph run (≤ 900 chars, same sub-heading) | **listen** | `read_aloud` |
+| Question list, mostly definite (name, calculate, choose…) | **quiz** | `definite_questions` / `choice_questions`. Printed `(a)(b)(c)` / `(أ)(ب)(ج)` choices are parsed |
+| Question list, mostly open (why, describe, explain, لماذا، صف، فكّر…) | **dialogue** | `open_questions` |
+| Activity steps | **listen** | `steps_to_follow` |
+
+Sub-heading context carries across pages (an exercise list that continues on the next page stays a quiz). Pages outside units (front/back matter) and scanned pages are not cut. Each section gets a 2× crop of its region from the PDF.
+
+### O.3 Creating activities (`app/learning/generate.py`, prompt `p4.1`)
+
+| Kind | Built by | Validation before a child sees it |
+|---|---|---|
+| listen | rules (the book's own text) | grounded by construction |
+| game | rules (table pairs) | grounded by construction |
+| video | model: title + 3–5 slides (label + one narration sentence) over the section crop | each slide ≥35% supported by caption, labels and page text; ≥2 slides, else fallback. Unsupported words per slide are recorded for reviewers |
+| quiz | model: options + answer + explanation per book question | still the book's question (≥40% overlap). **Printed choices are authoritative**: the model's answer is mapped onto them, in their order. Valid indices and distinct options. A table quiz's answer must come from the table. Explanations below 35% support are **dropped**, so the child hears only the praise |
+| dialogue | model: one starter idea per open question | exactly one idea per question; ideas labelled "AI suggestion" |
+
+- **Fallbacks:** video → caption plus label slides. A quiz without validated options → the same questions as a dialogue (or, for a table, a read-out).
+- **Labelling:** every model-written activity is stored as `ai_generated` / `review: unreviewed`, and the reader shows a note to that effect.
+- **Single-section regenerate** rebuilds one section from its original source. Other sections are untouched (tested).
+
+### O.4 Live result on local qwen3:8b (RTX 3050 6 GB)
+
+| Measure | Result |
+|---|---|
+| Whole book, upload → playable | **9 min 16 s** (Phase 3 steps ~2.2 min · cut 0.5 s · create 7 min for 22 model calls) |
+| Activities | **55**: 29 listen and 5 games (rules), 11 quizzes, 7 videos and 2 dialogues (model, validated), 1 fallback (an Arabic quiz that failed validation became a discussion) |
+| Quality, good | correct worked physics (KE = ½×2×3² = 18 J; PE = 3×10×2 = 60 J), printed Arabic choices kept in order, video narration explaining each labelled microscope part |
+| Quality, caught | one explanation used g = 9.8 instead of the book's 10 (support 0.2; such explanations are now dropped). One Arabic slide said fronts bring "clouds and **algae**" (الطحالب). It passed the overlap threshold, so its unsupported terms are now recorded for review. **Educator review (Phase 7) remains necessary before classroom use.** |
+
+### O.5 API
+
+| Endpoint | Notes |
+|---|---|
+| `GET /v1/documents/{id}/sections` | all activities: kind, reason, title, bbox, lang, content, generator, `ai_generated`, signed `crop_url` |
+| `GET /v1/documents/{id}/sections/{sid}/image?exp&sig` | signed section crop (same HMAC scheme as page images) |
+| `POST /v1/documents/{id}/sections/{sid}/regenerate` | rebuild one activity from its source (synchronous) |
+| `POST /v1/documents/{id}/sections/{sid}/explain` | "I didn't understand": a 2–3 sentence re-explanation grounded in the section text, with its support score |
+| `GET /v1/documents/{id}/progress?learner=` · `PUT …/progress` `{learner, section_id, score}` | completion per section (best score kept). Lesson stars = round(3 × done / total). `learner` is a pseudonymous device id (8–64 chars) |
+| `POST /v1/documents/{id}/process` | run the pipeline again (fills missing steps; 409 while running) |
+
+### O.6 UI
+
+- **Replay ④–⑥:**
+  - ④ The page with colour-coded section boxes, plus cards with type badge, title and the reason.
+  - ⑤ "Section from the book · page N" crop → **became** → a preview of the generated activity.
+  - ⑥ "Every section of the page became something the student does", with counts per type and **Open for kids / Review lesson / From the start**.
+- **Reader** (`#/books/<id>/read[/<page>[/<sectionId>]]`):
+  - The page: a two-page spread of the real pages (Arabic spreads right-to-left), overlays with type badges and ✓ when done, and prev/next arrows (also ←/→ keys).
+  - The side panel: Teacher Hala and her greeting, the lesson card with stars, **Read to me** (pause / slower / stop, karaoke bar with the current word highlighted), and the list of this page's sections.
+- **Pop-ups:**
+  - Common to all: back, title, lesson, **I didn't understand**, Hala (neutral / talking / happy / thinking) with a speech bubble and replay button.
+  - **Video:** narrated slides over the crop with a label chip and karaoke caption, auto-advancing.
+  - **Listen:** the book text, read aloud.
+  - **Dialogue:** a question, then "Give me an idea".
+  - **Game:** tap pairs; green when right, shake when wrong.
+  - **Quiz:** greys out wrong choices, then praise + explanation, end card with stars and "x of n".
+- **Narration** uses the device's voices (Web Speech API). Word highlighting comes from voice boundary events, or a paced estimate. If the device has no voice for the language, the text is still paced and a notice is shown. Completing an activity saves progress and fills the lesson's stars.
+- **Book page:** activity counts per type, **Open for kids**, or **Build the interactive activities** for older books.
+
+### O.7 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_learning.py` | 12 | open/definite questions, choice parsing (EN + AR), table-pair selection; cut rules on the demo book (types per page, cross-page context, parsed choices, Arabic game columns, yes/no table → quiz); video grounding + unsupported terms; quiz printed-choice mapping, duplicates, out-of-range, rephrased questions, dropped unsupported explanations, table answers; dialogue count + fallbacks; ingest → sections + crops + replay events; model failure → fallback activities; upgrading a Phase 3 book with no repeated model calls and a complete replay log; progress, stars and best score; regenerate touches one section only; explain in Arabic; tenant isolation of every learning endpoint |
+| `test_documents.py` | 17 (updated) | 7-step pipeline; resume makes zero model calls when everything is done |
+| `test_live_ollama.py::test_ingest_demo_book_end_to_end` (opt-in) | 1 (extended) | real qwen3: all activities ready, 7 videos, 5 games, ≥6 quizzes, ≥15 model-written, Arabic printed choices preserved |
+
+**Totals:** **153 passed, 5 skipped** (live, opt-in) in the default run.
+
+### O.8 Limitations (Phase 4)
+
+- **Voice:** browser voices only. Quality and Arabic availability depend on the device (this dev machine has no Arabic voice). "Hala's voice recorded on first play and cached" (R1-15) needs server TTS with word timings (Phase 6).
+- **"Talk to Teacher Hala"** (free chat) is not shown yet. It arrives with the tutor (Phase 5). "I didn't understand" already gives grounded re-explanations.
+- **Diacritics:** generated Arabic text is not automatically diacritised (R1-22). The book's own text keeps its diacritics. Automatic tashkeel risks errors for children, so it needs a dedicated model or review.
+- **Grounding is lexical** (word overlap), so a single wrong word can pass (the "algae" case). Such terms are recorded, and educator review is planned for Phase 7.
+- Video slides reuse the section's book crop. External images (the recordings used Wikimedia Commons) are not sourced.
+- Local generation takes ~7 minutes per 20-page book. The reader shows activities as soon as the job finishes.

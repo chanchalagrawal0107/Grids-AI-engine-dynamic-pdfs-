@@ -1,4 +1,7 @@
-"""The ingest job: open -> read -> identify -> segment -> index. Every step is idempotent, so retry = resume."""
+"""The ingest job: open -> read -> identify -> segment -> index -> cut -> create.
+
+Every step is idempotent (retry = resume), and a step that skips finished work re-emits its events from stored
+data, so every job's event log fully describes the book (the replay UI depends on it)."""
 import json
 import uuid
 
@@ -7,11 +10,12 @@ import pymupdf
 from ..gateway.api import policy_of
 from ..gateway.schemas import ErrorCategory as C, GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
+from ..learning import steps as L
 from ..text import script_lang, search_norm
 from . import understand as U
 from .extract import extract_document
 
-INGEST_STEPS = ["open", "read", "identify", "segment", "index"]
+INGEST_STEPS = ["open", "read", "identify", "segment", "index", "cut", "create"]
 THUMB_W, PAGE_W = 160, 1000
 CHUNK_CHARS = 700
 # Provider-level failures stop the job (it can be retried); anything else degrades one page/step gracefully.
@@ -56,12 +60,16 @@ def make_ingest_handler(state):
                 _segment(ctx, conn, doc, ask)
             with ctx.step("index"):
                 _index(ctx, conn, doc)
+            with ctx.step("cut"):
+                L.cut(ctx, conn, doc, src, storage)
+            with ctx.step("create"):
+                L.create(ctx, conn, doc, ask, _is_fatal, _fatal)
 
             flagged = conn.execute("SELECT COUNT(*) FROM pages WHERE document_id = ? AND flags != '[]'", (doc["id"],)).fetchone()[0]
             status = "needs_review" if flagged else "ready"
             with conn:
                 conn.execute("UPDATE documents SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (status, doc["id"]))
-            ctx.emit("document_ready", {"status": status, "flagged_pages": flagged}, step="index")
+            ctx.emit("document_ready", {"status": status, "flagged_pages": flagged}, step="create")
         except Exception:
             with conn:
                 conn.execute("UPDATE documents SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (ctx.document_id,))
@@ -80,6 +88,9 @@ def _open(ctx, conn, doc, src, storage) -> None:
     stored = conn.execute("SELECT COUNT(*) FROM pages WHERE document_id = ?", (doc["id"],)).fetchone()[0]
     if stored == doc["page_count"]:
         ctx.emit("step_skipped", {"reason": "already extracted"})
+        for p in conn.execute("SELECT page_no, label, lang, flags, (SELECT COUNT(*) FROM blocks b WHERE b.document_id = pages.document_id AND b.page_no = pages.page_no) AS n "
+                              "FROM pages WHERE document_id = ? ORDER BY page_no", (doc["id"],)):
+            ctx.emit("page_opened", {"page": p["page_no"], "label": p["label"], "blocks": p["n"], "lang": p["lang"], "flags": json.loads(p["flags"])})
         return
     pages = extract_document(str(src))
     pdf = pymupdf.open(str(src))
@@ -110,6 +121,12 @@ def _open(ctx, conn, doc, src, storage) -> None:
 
 
 def _read(ctx, conn, doc, ask) -> None:
+    for p in conn.execute("SELECT page_no, label, lang, summary, page_type, summary_meta FROM pages WHERE document_id = ? AND summary_meta IS NOT NULL ORDER BY page_no", (doc["id"],)):
+        meta = json.loads(p["summary_meta"])
+        if p["summary"]:
+            ctx.emit("page_read", {"page": p["page_no"], "label": p["label"], "summary": p["summary"], "page_type": p["page_type"], "lang": p["lang"]})
+        else:
+            ctx.emit("page_flagged", {"page": p["page_no"], "label": p["label"], "reason": meta.get("skipped") or "summary_failed"})
     todo = conn.execute("SELECT page_no, label, lang, text, is_scanned, flags FROM pages WHERE document_id = ? AND summary_meta IS NULL ORDER BY page_no", (doc["id"],)).fetchall()
     for p in todo:
         flags = json.loads(p["flags"])
@@ -138,6 +155,12 @@ def _read(ctx, conn, doc, ask) -> None:
 
 
 def _identify(ctx, conn, doc, ask) -> None:
+    done = conn.execute("SELECT * FROM documents WHERE id = ?", (doc["id"],)).fetchone()
+    if done["identity_meta"]:
+        ctx.emit("identified", {"title": done["title"], "title_alt": done["title_alt"], "subject_en": done["subject_en"], "subject_ar": done["subject_ar"],
+                                "grade": done["grade"], "part": done["part"], "languages": json.loads(done["languages"] or "[]"),
+                                "source": json.loads(done["identity_meta"]).get("source"), "skipped": True})
+        return
     pages = conn.execute("SELECT page_no, text, lang FROM pages WHERE document_id = ? ORDER BY page_no", (doc["id"],)).fetchall()
     front = "\n\n".join(p["text"] for p in pages[:3])
     found_langs = sorted({p["lang"] for p in pages if p["lang"]})
@@ -173,6 +196,16 @@ def _headings(conn, document_id: str) -> list[U.Heading]:
 
 
 def _segment(ctx, conn, doc, ask) -> None:
+    done = conn.execute("SELECT outline_meta FROM documents WHERE id = ?", (doc["id"],)).fetchone()[0]
+    stored = conn.execute("SELECT * FROM units WHERE document_id = ? ORDER BY ord", (doc["id"],)).fetchall()
+    if done and stored:
+        lessons = conn.execute("SELECT * FROM lessons WHERE document_id = ? ORDER BY ord", (doc["id"],)).fetchall()
+        units = [{"title": u["title"], "start_page": u["start_page"], "end_page": u["end_page"],
+                  "lessons": [{"id": l["id"], "title": l["title"], "start_page": l["start_page"], "end_page": l["end_page"]} for l in lessons if l["unit_id"] == u["id"]]}
+                 for u in stored]
+        meta = json.loads(done)
+        ctx.emit("segmented", {"units": units, "source": meta.get("source"), "rejected_reason": meta.get("rejected_reason"), "lessons": len(lessons), "skipped": True})
+        return
     headings = _headings(conn, doc["id"])
     toc = conn.execute("SELECT text FROM pages WHERE document_id = ? AND (page_type = 'contents' OR text LIKE 'Contents%' OR text LIKE '%المحتويات%') ORDER BY page_no LIMIT 1", (doc["id"],)).fetchone()
     meta: dict = {}

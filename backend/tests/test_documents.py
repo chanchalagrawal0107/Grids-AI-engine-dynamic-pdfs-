@@ -1,5 +1,6 @@
 """E03 pipeline + API with a prompt-aware fake model (no network). Uses the original demo textbook."""
 import json
+import re
 import time
 from pathlib import Path
 
@@ -34,7 +35,7 @@ class BookFake:
     name = "a"
 
     def __init__(self):
-        self.outline, self.identity, self.down = GOOD_OUTLINE, IDENTITY, False
+        self.outline, self.identity, self.down, self.fail_create = GOOD_OUTLINE, IDENTITY, False, False
         self.fail_summary_pages: set[str] = set()
         self.calls: list[str] = []
 
@@ -61,6 +62,37 @@ class BookFake:
         if "Group the book into units" in prompt:
             self.calls.append("outline")
             return ProviderReply(json.dumps(self.outline, ensure_ascii=False), 500, 200)
+        if self.fail_create:
+            return ProviderReply("not json")
+        # Activity prompts: answer with content taken from the prompt itself (a well-grounded model).
+        if "narrated explainer video" in prompt:
+            self.calls.append("video")
+            caption = re.search(r'Figure caption: "([^"]*)"', prompt).group(1)
+            labels = [l for l in re.search(r"Figure labels: (.*?)\. Give", prompt).group(1).split(", ") if l and l != "none"]
+            slides = [{"label": "Look", "narration": caption}] + [{"label": l[:40], "narration": l} for l in labels[:3]]
+            if len(slides) < 2:
+                slides.append({"label": "Again", "narration": caption})
+            return ProviderReply(json.dumps({"title": caption[:80] or "Video", "slides": slides}, ensure_ascii=False), 300, 120)
+        if "multiple-choice" in prompt:
+            self.calls.append("quiz")
+            items = re.findall(r"^\[(\d+)\] (.*?)(?:  CHOICES: (\[.*\]))?$", prompt, re.M)
+            if items:
+                qs = []
+                for i, text, choices in items:
+                    opts = json.loads(choices.replace("'", '"')) if choices else [f"{text[:20]} A", f"{text[:20]} B", f"{text[:20]} C"]
+                    qs.append({"source_index": int(i), "question": text, "options": opts, "answer": 1 % len(opts), "explanation": text})
+            else:
+                row = prompt.split("TABLE:\n")[1].split("\n")[1].split(" | ")
+                qs = [{"source_index": -1, "question": "Which value appears in the table?", "options": [row[0], "zzz", "qqq"], "answer": 0, "explanation": row[0]}]
+            return ProviderReply(json.dumps({"title": "Quiz", "questions": qs}, ensure_ascii=False), 400, 200)
+        if "open discussion questions" in prompt:
+            self.calls.append("dialogue")
+            n = len(re.findall(r"^\[\d+\] ", prompt, re.M))
+            return ProviderReply(json.dumps({"title": "Let's talk", "ideas": [f"Idea {i + 1}" for i in range(n)]}), 200, 50)
+        if "I didn't understand" in prompt:
+            self.calls.append("explain")
+            text = prompt.split("<page>\n")[1].split("\n</page>")[0]
+            return ProviderReply(json.dumps({"explanation": text[:200]}, ensure_ascii=False), 200, 60)
         raise AssertionError("unexpected prompt")
 
 
@@ -101,7 +133,7 @@ def test_full_ingest(app, client, tenant, fake):
     _, h = tenant("school")
     doc_id, job_id = ingest(app, client, h)
     job = client.get(f"/v1/jobs/{job_id}", headers=h).json()
-    assert job["status"] == "succeeded" and [s["status"] for s in job["steps"]] == ["done"] * 5
+    assert job["status"] == "succeeded" and [s["status"] for s in job["steps"]] == ["done"] * 7
 
     d = client.get(f"/v1/documents/{doc_id}", headers=h).json()
     assert d["status"] == "needs_review" and d["flagged_pages"] == 1  # the scanned worksheet
@@ -126,7 +158,7 @@ def test_event_log_supports_replay(app, client, tenant):
     events = client.get(f"/v1/jobs/{job_id}/events", headers=h).json()["events"]
     kinds = [e["kind"] for e in events]
     assert kinds[0] == "job_started" and kinds[-1] == "job_finished"
-    assert [e["step"] for e in events if e["kind"] == "step_started"] == ["open", "read", "identify", "segment", "index"]
+    assert [e["step"] for e in events if e["kind"] == "step_started"] == ["open", "read", "identify", "segment", "index", "cut", "create"]
     assert sum(k == "page_opened" for k in kinds) == 20 and sum(k == "page_read" for k in kinds) == 19
     assert next(e for e in events if e["kind"] == "page_flagged")["data"]["reason"] == "scanned_no_text_layer"
     seg = next(e for e in events if e["kind"] == "segmented")["data"]
@@ -229,7 +261,7 @@ def test_resume_does_not_repeat_finished_summaries(app, client, tenant, fake):
     conn.retry(db, job_id)
     conn.drain(60)
     new_calls = fake.calls[len(before):]
-    assert not any(c.startswith("summary:") for c in new_calls) and new_calls == ["identify", "outline"]
+    assert new_calls == []  # every finished step is skipped (identify/outline/activities are idempotent too)
 
 
 # ---------------------------------------------------------------- uploads
