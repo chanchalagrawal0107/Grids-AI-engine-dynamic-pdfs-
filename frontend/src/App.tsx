@@ -1,10 +1,35 @@
 import { useEffect, useState } from "react";
 import { api, ApiError, getKey, setKey, type Health, type Me } from "./api";
 import { useI18n } from "./i18n";
+import Book from "./pages/Book";
+import Library from "./pages/Library";
+import Replay from "./pages/Replay";
 import "./App.css";
+
+// Dev convenience: open "#key=<api key>[&<route>]" once to store the key (fragments never reach a server).
+function takeKeyFromHash() {
+  const m = location.hash.match(/^#key=([\w-]+)(?:&\/?(.*))?$/);
+  if (m) {
+    setKey(m[1]);
+    history.replaceState(null, "", location.pathname + location.search + "#/" + (m[2] ?? ""));
+  }
+}
+takeKeyFromHash();
+
+function useRoute(): string[] {
+  const read = () => location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
+  const [route, setRoute] = useState(read);
+  useEffect(() => {
+    const on = () => setRoute(read());
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return route;
+}
 
 export default function App() {
   const { t, toggle } = useI18n();
+  const route = useRoute();
   const [health, setHealth] = useState<Health | null | "down">(null);
   const [me, setMe] = useState<Me | "none" | "bad">("none");
   const [draft, setDraft] = useState(getKey);
@@ -20,11 +45,23 @@ export default function App() {
   }, [key]);
 
   const online = health && health !== "down";
+  const ready = online && typeof me === "object";
+
+  let page = <Library />;
+  if (route[0] === "books" && route[1]) page = route[2] === "replay" ? <Replay docId={route[1]} /> : <Book docId={route[1]} />;
 
   return (
     <div className="shell">
       <header className="topbar">
-        <h1>{t("appName")}</h1>
+        <a className="brand" href="#/">
+          {t("appName")}
+        </a>
+        <span className="status-pill" aria-live="polite">
+          <span className={`dot ${online ? "ok" : "down"}`} aria-hidden />
+          {t("backend")}: {online ? t("online") : t("offline")}
+          {typeof me === "object" && <> · {me.name}</>}
+          {me === "bad" && <> · {t("badKey")}</>}
+        </span>
         <form
           className="keyform"
           onSubmit={(e) => {
@@ -43,18 +80,7 @@ export default function App() {
           {t("switchLang")}
         </button>
       </header>
-
-      <main>
-        <section className="card status" aria-live="polite">
-          <p>
-            <span className={`dot ${online ? "ok" : "down"}`} aria-hidden />
-            {t("backend")}: {online ? `${t("online")} · v${health.version}` : t("offline")}
-          </p>
-          <p>
-            {t("tenant")}: {me === "none" ? t("noKey") : me === "bad" ? t("badKey") : me.name}
-          </p>
-        </section>
-      </main>
+      <main>{ready ? page : <p className="card notice">{online ? t("noKey") : t("offline")}</p>}</main>
     </div>
   );
 }

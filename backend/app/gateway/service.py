@@ -105,11 +105,21 @@ class Gateway:
                 messages.insert(0, Message(role="system", content=extra))
         return messages
 
+    @staticmethod
+    def _provider_call(provider: Provider, call: ProviderCall, timeout: float) -> ProviderReply:
+        try:
+            return provider.generate(call, timeout)
+        except GatewayError:
+            raise
+        except Exception as e:  # adapter bug or unexpected SDK error: classify instead of crashing the caller
+            log.exception("unclassified error from provider %s", getattr(provider, "name", "?"))
+            raise GatewayError(C.provider_error, f"{getattr(provider, 'name', 'provider')}: unexpected error ({type(e).__name__})")
+
     def _call(self, spec: ModelSpec, req: GenerateRequest, messages: list[Message], max_tokens: int, json_schema: dict | None, schema_model) -> tuple[ProviderReply, object]:
         provider = self.providers[spec.provider]
         timeout = self.registry.providers[spec.provider].timeout_for(req.task == Task.reasoning)
         call = ProviderCall(spec.model, messages, req.temperature, max_tokens, req.wants_json, json_schema, req.task == Task.reasoning, spec.options)
-        reply = provider.generate(call, timeout)
+        reply = self._provider_call(provider, call, timeout)
         if not reply.text.strip():
             why = "output truncated at max_tokens" if reply.finish_reason in ("length", "max_tokens") else "empty response"
             raise GatewayError(C.invalid_output, f"{spec.provider}: {why}")
@@ -123,7 +133,7 @@ class Gateway:
                 Message(role="assistant", content=reply.text),
                 Message(role="user", content=f"That was not valid JSON for the required schema ({str(first)[:200]}). Return only the corrected JSON."),
             ]
-            fixed = provider.generate(ProviderCall(**{**call.__dict__, "messages": repair}), timeout)
+            fixed = self._provider_call(provider, ProviderCall(**{**call.__dict__, "messages": repair}), timeout)
             merged = ProviderReply(fixed.text, _sum(reply.input_tokens, fixed.input_tokens), _sum(reply.output_tokens, fixed.output_tokens), fixed.finish_reason)
             try:
                 return merged, parse_json(fixed.text, json_schema, schema_model)

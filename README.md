@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 2 — Unified AI Gateway ✓ (awaiting review) · next: Phase 3 | 2026-12-28 |
+| In development | Phase 3 — Document Intelligence ✓ (awaiting review) · next: Phase 4 Learning Content & Games | 2026-12-28 |
 
 ---
 
@@ -25,6 +25,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [K. Setup, running and API usage](#k-setup-running-and-api-usage)
 - [L. Known limitations and open questions](#l-known-limitations-and-open-questions)
 - [M. Unified AI Gateway — implementation (Phase 2)](#m-unified-ai-gateway--implementation-phase-2)
+- [N. Document Intelligence — implementation (Phase 3)](#n-document-intelligence--implementation-phase-3)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -283,77 +284,64 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** contract tests for 2 text adapters + 1 embedding adapter (PDF-05). Fallback under simulated failure. Budget hard-cap returns 402. Usage rows contain tokens/latency/cost and no payload.
 10. **DoD:** PDF-05 acceptance met for the adapters that can run. Live Bedrock is marked *blocked on credentials* if none are provided.
 
-### Phase 3 — Document ingestion & understanding (E03; R1 steps ①–③, R2 steps ①–③)
-1. **Objective:** PDF in → identified book with pages, summaries, units and lessons.
-2. **Features:** upload + validation, page rendering, text/image blocks with bboxes, OCR fallback hook, per-page summaries, identification, unit/lesson segmentation. Job engine with steps, progress and an event log. Library and engine-replay UI for steps ①–③.
-3. **Tasks:** `documents`, `pages`, `blocks`, `units`, `lessons`, `jobs`, `job_events` migrations. Storage module. PyMuPDF extraction (text spans, image rects, printed page labels). Scanned-page detection → vision-LLM OCR when the configured model has `vision`, otherwise flag for review. Prompts: `page_summary`, `identify_book`, `segment_lessons` (uses the TOC page + summaries). Resumable steps. Endpoints `POST /v1/documents`, `GET /v1/documents[/{id}]`, page image route, `GET /v1/jobs/{id}`, `GET /v1/jobs/{id}/events`.
-4. **Frontend:** Library (grade → semester → books), upload, **EngineReplay** component (stepper, thumbnail grid, counter, summaries feed, identification card, unit/lesson board), live polling or replay with real duration.
-5. **Backend:** `app/documents/*`, `app/jobs.py`, `app/storage.py`.
-6. **AI/ML:** summary/identify/segment prompts with schema validation and page citations.
+> **Sequence confirmed by the product owner (2026-12-28):** 3 Document Intelligence → 4 Learning Content & Games → 5 AI Tutor → 6 Grids AI Studio → 7–9 Integration, testing and pilot readiness. The priority is a **working end-to-end product**: every feature must be demonstrable, tested, and connected to the workflow in the recordings.
+
+### Phase 3 — Document Intelligence (E03; R1/R2 steps ①–③) ✓
+1. **Objective:** PDF in → identified book with pages, blocks, summaries, units, lessons and a search index. The engine's work is visible as a live or replayed run.
+2. **Features (built):** original bilingual demo textbook. Upload with validation and deduplication. Glyph-geometry extraction (headings, paragraphs, lists, boxes, tables, figures with labels, images, captions, page labels, running headers/footers, scanned-page detection, text-quality score). AI page summaries and page types. Book identification. LLM unit/lesson outline with grounding and a heuristic fallback. FTS5 index with AR/EN normalisation. Resumable job engine with an event log. Signed page images. Library, engine replay and book pages.
+3. **Tasks:** see §N. Migration `0003_documents.sql`. `app/text.py`, `app/storage.py`, `app/jobs.py`, `app/documents/{extract,understand,pipeline,api}.py`. Frontend `pages/{Library,Replay,Book}.tsx`, `components/LessonBoard.tsx`.
+4. **Frontend:** grade → semester → books (R1-10), upload, the 3-step replay (R1-01…04) with pause/next/back and real duration, a book page with lessons board, flagged pages and search.
+5. **Backend:** `/v1/documents*`, `/v1/jobs*` (§N.6).
+6. **AI/ML:** versioned prompts (`p3.1`), Pydantic-validated outputs, grounding of the outline against extracted headings, printed evidence overriding the model for grade/part.
 7. **Dependencies:** Phases 1–2.
-8. **Output:** uploading the demo textbook reproduces R1/R2 steps ①–③.
-9. **Validation:** unit tests on extraction with generated PDFs (AR + EN). Job resume after a forced failure. Tenant isolation on documents. E2E smoke with the master PDF as a real document.
-10. **DoD:** the demo book (when provided) segments into units/lessons with page ranges. Replay works.
+8. **Output:** the demo book becomes 3 units / 8 lessons with 19 page summaries on local qwen3:8b in ~2 min.
+9. **Validation:** 38 new automated tests plus a live end-to-end test (§N.7). Arabic and English extraction word accuracy is 100% against the source text.
+10. **DoD:** met. Open items are listed in §N.8.
 
-### Phase 4 — Interactive book (E04; R1 steps ④–⑥ + reader)
-1. **Objective:** every page becomes playable sections.
-2. **Features:** section segmentation (bbox, type, title, rationale), generation per type (video slides, listen text, dialogue questions, matching game, MCQ quiz with feedback/rationale), schema validation, page/lesson activity counts, learner progress. Reader UI.
-3. **Tasks:** `sections` + `progress` migrations. Prompts `segment_page`, `gen_video`, `gen_listen`, `gen_dialogue`, `gen_game`, `gen_quiz` (versioned). Book-image crops per section. Regenerate one section without touching the others. Endpoints for page sections, section content, progress.
-4. **Frontend:** replay steps ④–⑥ (section cards, source → result, type counts, Open for kids / Review lesson / From start). **Reader:** spread view, overlays + badges + ✓, header and page indicator, side panel (Hala, lesson stars, Read to me, sections list, Talk to Hala), **modals** for video/listen/dialogue/game/quiz, "I didn't understand", Hala expressions, stars end-card. Original SVG Hala avatar (no copied art).
+### Phase 4 — Learning Content & Games (E04; R1 steps ④–⑥ + the reader)
+1. **Objective:** every page becomes playable sections in an interactive book for children.
+2. **Features:** section segmentation from Phase 3 blocks (bbox, type ∈ dialogue/video/listen/game/quiz, title, rationale). Generators per type: narrated video slides from book crops, listen text, dialogue questions, matching game, MCQ quiz with feedback and rationale. Schema validation and grounding to the source blocks. Page/lesson activity counts. Learner progress and stars. The reader UI. **Narration:** "Read to me" and section audio with word highlighting, using the browser's speech engine until a server TTS with word timings exists (Phase 6), and labelled as such.
+3. **Tasks:** migrations `sections`, `progress`. Prompts `segment_page`, `gen_*`. Section crops rendered from page images. Regenerate one section. Endpoints for sections, section content and progress. Replay steps ④–⑥ appended to the ingest job (or a follow-up job).
+4. **Frontend:** replay steps ④–⑥ (section cards, source → result, type counts, Open for kids / Review lesson / From start). Reader: two-page spread, overlays + badges + ✓, header and page indicator, side panel (Hala, lesson stars, Read to me, sections list, Talk to Hala entry), modals ×5, "I didn't understand", Hala expressions (original SVG avatar).
 5. **Backend:** `app/learning/*`.
-6. **AI/ML:** section typing heuristics + LLM. Diacritised Arabic output for learners. Answer keys and rationales.
+6. **AI/ML:** section typing (heuristics from block kinds + LLM), diacritised learner text, answer keys + rationales, verification that every generated fact is supported by the section's source text.
 7. **Dependencies:** Phase 3.
-8. **Output:** R1 reader flow is playable end to end. Narration uses browser speech until Phase 5.
-9. **Validation:** schema tests per generator. A golden page fixture produces ≥1 section per type. Progress → stars logic tests. UI typecheck/build. Manual walkthrough against R1 frames.
-10. **DoD:** every R1 reader requirement (R1-11…R1-21) demonstrable.
+8. **Output:** the R1 reader flow is playable end to end on the demo book.
+9. **Validation:** schema and grounding tests per generator, golden-page fixtures, progress → stars logic, live generation on the demo book, UI walkthrough against the R1 frames.
+10. **DoD:** R1-05…R1-21 demonstrable on the demo book.
 
-### Phase 5 — Teacher Hala's voice (TTS with word timings)
-1. **Objective:** "each sentence becomes audio, each word has its time" (R2-06), generated on first play and cached (R1-15).
-2. **Features:** TTS capability in the gateway with **word marks**. Content-hash audio cache (server) + browser cache. Karaoke highlighting in reader, modals and Read-to-me. Pause / slower / stop.
-3. **Tasks:** **AWS Polly adapter** (Arabic neural voice + `SpeechMarkTypes=word`). Fallback chain to an OpenAI-compatible TTS + proportional timing (marked approximation). Browser `speechSynthesis` fallback when no server TTS is configured. `audio_assets` migration. `POST /v1/tts`.
-4. **Frontend:** `useNarration` hook (server audio + marks, or browser speech + boundary events), karaoke bar, speed control.
-5. **Backend:** `app/gateway/tts_*`, cache.
-6. **AI/ML:** sentence splitting with Arabic punctuation. Diacritics preserved.
-7. **Dependencies:** Phases 2 and 4.
-8. **Output:** Read-to-me and every section narrate with word highlights. A second play hits the cache.
-9. **Validation:** cache-hit test, mark/offset alignment test, adapter contract test (stubbed). Live test blocked until AWS credentials exist.
-10. **DoD:** R1-14/15 and R2-06 met with a configured provider. The fallback is clearly labelled in the UI.
-
-### Phase 6 — Lesson video studio (E05 slice; R2 steps ④–⑦)
-1. **Objective:** lesson → verified script → voice → scenes → MP4.
-2. **Features:** lesson writer (key points, lesson words, questions), **verifier score**, scene planner (start / book-image / word / question / summary-end), cost estimate before render, FFmpeg renderer (16:9, 9:16, 1:1), SRT/VTT, project JSON, scene-level status and retry, cancel/resume. Replay steps ④–⑦ and video player.
-3. **Tasks:** `videos` + `scenes` migrations. Prompts `write_lesson`, `verify_lesson`, `plan_scenes`. Slide rasteriser (Pillow + HarfBuzz/raqm for Arabic shaping, bundled OFL Arabic font). Per-scene clip render → concat. Captions from word marks. `POST /v1/documents/{id}/lessons/{lid}/video`, scene retry endpoint, file downloads.
-4. **Frontend:** replay steps ④–⑦ (written lesson + chips + verifier bar, waveform + sentence counter, scene grid, live scene preview), video player with aspect-ratio downloads. Section-level videos in the reader reuse the scene player.
-5. **Backend:** `app/studio/*`.
-6. **AI/ML:** verifier prompt (claim-by-claim support check vs pages → score).
-7. **Dependencies:** Phases 3, 5 (narration) and 4 (scene player).
-8. **Output:** a 30–60 s Arabic lesson video with ≥4 scenes and karaoke captions, in 3 aspect ratios.
-9. **Validation:** PDF-12 acceptance: failed scene retried alone (forced failure test), outputs exist with the expected durations (ffprobe), captions parse, verifier score stored.
-10. **DoD:** R2-01…R2-09 demonstrable. The bilingual video passes the acceptance checklist.
-
-### Phase 7 — Teacher Hala tutor (E02 text slice)
+### Phase 5 — AI Tutor: Teacher Hala (E02 text slice)
 1. **Objective:** "Talk to Teacher Hala", grounded in the book.
-2. **Features:** hybrid retrieval (FTS5 keyword + embedding cosine) scoped to tenant + book, answers with **page citations**, refusal / uncertainty when unsupported, child-appropriate tone and level, re-explanation for "I didn't understand", streaming, session memory (summaries in DB).
-3. **Tasks:** `chunks` (+FTS) and `chat_*` migrations. Indexing step added to the Phase 3 pipeline. Tutor prompt (versioned). `POST /v1/tutor/sessions`, `POST /v1/tutor/sessions/{id}/messages` (SSE).
-4. **Frontend:** chat drawer from the reader with citations that jump to the page. The "I didn't understand" button opens the tutor pre-filled with section context.
-5. **Backend:** `app/tutor/*`.
-6. **AI/ML:** retrieval eval (hit@k on labelled questions). Groundedness checks.
+2. **Features:** gateway streaming (SSE) and an embeddings capability (Ollama embedding model). Hybrid retrieval (Phase 3 FTS index + vectors) scoped to tenant and book. Answers with page citations. Refusal or uncertainty when unsupported. Child-appropriate level. Re-explanation for "I didn't understand". Session memory.
+3. **Tasks:** `chat_*` migrations, a vector column for chunks, tutor prompt, `POST /v1/tutor/sessions`, `POST /v1/tutor/sessions/{id}/messages` (SSE).
+4. **Frontend:** chat drawer from the reader, with citations that jump to the page.
+5. **Backend:** `app/tutor/*`, gateway streaming + embeddings adapters.
+6. **AI/ML:** retrieval hit@k on labelled questions. Groundedness and refusal tests. 50-scenario AR/EN harness (to be teacher-reviewed).
 7. **Dependencies:** Phases 2–4.
-8. **Output:** questions about the book get cited answers. Off-book questions are politely declined.
-9. **Validation:** retrieval tests, refusal tests, tenant isolation of retrieval, 50-scenario AR/EN eval harness (PDF-06; content to be teacher-reviewed).
-10. **DoD:** citations are correct on the eval set. Tenant isolation is proven by test.
+8. **Output:** cited answers about the demo book. Off-book questions politely declined.
+9. **Validation:** retrieval, refusal and tenant-isolation tests, plus the eval report.
+10. **DoD:** citations correct on the eval set.
 
-### Phase 8 — Hardening, evaluation & release readiness
-1. **Objective:** meet the PDF release gate for a pilot.
-2. **Features:** upload hardening (magic bytes, limits, quarantine dir, optional ClamAV hook), prompt-injection test set, signed webhooks for job completion, usage dashboard, educator review/approve flag on generated content, exports (JSON, question-bank CSV, MP3/MP4).
-3. **Tasks:** Playwright E2E (upload → replay → reader → quiz → video). Load baseline (first-token latency). Dockerfile(s). Runbook (backup/restore of DB + data dir, rollback). Threat model. Known limitations.
-4. **Frontend:** usage view, review/approve toggles, export buttons, a11y pass.
-5. **Backend:** webhooks, exports, review state.
-6. **AI/ML:** AR/EN eval report, cost report per book/lesson.
-7. **Dependencies:** Phases 1–7.
-8. **Output:** pilot-ready build plus documentation.
-9. **Validation:** full test suite, E2E green, eval and cost reports produced.
-10. **DoD:** PDF release gate checklist satisfied, or each gap explicitly listed.
+### Phase 6 — Grids AI Studio: lesson video (E05 slice; R2 steps ④–⑦)
+1. **Objective:** lesson → verified script → voice → scenes → MP4.
+2. **Features:** lesson writer (key points, lesson words, questions), **verifier score**, TTS with word timings (AWS Polly when credentialed; otherwise a clearly labelled fallback), scene planner (start / book image / word / question / end), cost estimate, FFmpeg renderer (16:9 / 9:16 / 1:1), SRT/VTT, project JSON, scene-level retry, cancel/resume.
+3. **Tasks:** `videos`, `scenes`, `audio_assets` migrations. Prompts `write_lesson`, `verify_lesson`, `plan_scenes`. Slide rasteriser (Pillow + raqm, OFL Arabic font). Endpoints for video jobs and scene retry.
+4. **Frontend:** replay steps ④–⑦ and a video player. Reader video sections reuse the scene player.
+5. **Backend:** `app/studio/*`, a TTS capability in the gateway.
+6. **AI/ML:** claim-by-claim verification against the lesson pages.
+7. **Dependencies:** Phases 3–4.
+8. **Output:** a 30–60 s Arabic lesson video with ≥4 scenes and karaoke captions, in 3 aspect ratios.
+9. **Validation:** PDF-12 acceptance (single-scene retry, ffprobe checks, caption parsing, verifier score stored).
+10. **DoD:** R2-01…R2-09 demonstrable.
+
+### Phase 7 — Integration
+Connect the flows end to end: book → interactive book → lesson video → tutor from one library. Educator review/approve states. Exports (JSON, question-bank CSV, MP3/MP4). Signed webhooks for job completion. Usage view in the UI.
+
+### Phase 8 — Testing & evaluation
+Playwright E2E (AR and EN, RTL snapshots). AR/EN evaluation reports (summaries, outline, generation, tutor). Prompt-injection test set. Upload hardening (quarantine, optional ClamAV hook). Performance baseline (first-token latency, pages/minute, render seconds per video second). Accessibility pass (WCAG AA).
+
+### Phase 9 — Pilot readiness
+Per-tenant budgets (warn + hard cap). Docker images and runbooks (backup/restore of DB and data dir, rollback). Threat model. Cost report per book/lesson. Release checklist per the PDF release gate. Known limitations signed off.
 
 ---
 
@@ -442,15 +430,16 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET /v1/me` | 1 | caller's tenant |
 | `POST /v1/ai/generate` | 2 ✓ | gateway generation (text, reasoning, JSON) |
 | `GET /v1/ai/providers` · `GET /v1/ai/models` · `GET /v1/ai/health` · `GET /v1/ai/usage` | 2 ✓ | providers · registry · live health · metering |
-| `POST /v1/ai/generate` with `stream=true` (SSE) · `POST /v1/ai/embeddings` | 7 | streaming · embeddings (planned) |
-| `POST /v1/documents` · `GET /v1/documents[/{id}]` | 3 | upload / list / detail (pages, units, lessons) |
-| `GET /v1/documents/{id}/pages/{n}/image` | 3 | page raster |
-| `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events` | 3 | status · replay log |
-| `GET /v1/documents/{id}/pages/{n}/sections` · `POST .../sections/{sid}/regenerate` | 4 | sections + content |
+| `POST /v1/ai/generate` with `stream=true` (SSE) · `POST /v1/ai/embeddings` | 5 | streaming · embeddings (planned) |
+| `POST /v1/documents` · `GET /v1/documents[/{id}]` · `DELETE /v1/documents/{id}` | 3 ✓ | upload / list / detail (pages, outline) / delete |
+| `GET /v1/documents/{id}/pages/{n}` · `GET /v1/documents/{id}/pages/{n}/image` | 3 ✓ | page blocks · signed page raster |
+| `GET /v1/documents/{id}/search?q=` | 3 ✓ | cited keyword search (AR/EN normalised) |
+| `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events` · `POST /v1/jobs/{id}/retry` | 3 ✓ | status · replay log · resume |
+| `GET /v1/documents/{id}/pages/{n}/sections` · `POST .../sections/{sid}/regenerate` | 4 | sections + content (planned) |
 | `GET/PUT /v1/progress` | 4 | learner progress |
-| `POST /v1/tts` | 5 | narration + word marks (cached) |
-| `POST /v1/documents/{id}/lessons/{lid}/video` · `POST /v1/videos/{vid}/scenes/{n}/retry` | 6 | lesson video |
-| `POST /v1/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` | 7 | Hala chat |
+| `POST /v1/tts` | 4/6 | narration + word marks (cached, planned) |
+| `POST /v1/documents/{id}/lessons/{lid}/video` · `POST /v1/videos/{vid}/scenes/{n}/retry` | 6 | lesson video (planned) |
+| `POST /v1/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` | 5 | Hala chat (planned) |
 
 ### External services
 | Service | Use | Needs |
@@ -468,7 +457,8 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | Layer | Choice | Source / rationale |
 |---|---|---|
 | Backend | **Python 3.11+ · FastAPI · Uvicorn** | [PDF] "AI orchestration: Python/FastAPI" |
-| PDF processing | **PyMuPDF** | text spans, image rects, rasterising, page labels |
+| PDF processing | **PyMuPDF** | glyph-level text with positions, drawings, images, rasterising, page labels |
+| Demo textbook build | headless **Chrome/Edge** print-to-PDF (dev-time only) | real-world text shaping; PyMuPDF's own writer produced broken Arabic (§N.2) |
 | HTTP to providers | **httpx** | already a FastAPI test dependency |
 | Model registry | **TOML** via stdlib `tomllib` | no YAML dependency needed |
 | AWS | **boto3** (Bedrock, Polly), **optional** install | [PDF] AWS Bedrock as primary cloud. Not needed to run or test the app |
@@ -495,11 +485,12 @@ Target layout. Folders are created in the phase that needs them; there are no em
 ├── backend/
 │   ├── requirements.txt
 │   ├── models.toml             # (P2) model registry: providers, models, capabilities, rate cards
+│   ├── demo/                   # (P3) original bilingual demo textbook + its generator script
 │   ├── migrations/             # 0001_init.sql, 0002_usage.sql, ...
 │   ├── prompts/                # (P3+) versioned prompt templates
 │   ├── app/
 │   │   ├── main.py  config.py  db.py  auth.py  tenants.py
-│   │   ├── jobs.py  storage.py # (P3)
+│   │   ├── jobs.py  storage.py  text.py   # (P3) job runner/events · tenant files + signed URLs · AR/EN text utils
 │   │   ├── gateway/            # (P2) E01
 │   │   ├── documents/          # (P3) E03
 │   │   ├── learning/           # (P4) E04
@@ -552,25 +543,24 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Structured JSON + repair · [x] Pydantic `schema_model` for engines · [x] Arabic/English (detection, hints, Unicode preserved)
   - [x] Timeouts / retries / circuit breaker / fallback · [x] Usage + cost metering (no payloads) · [x] Tenant override policy
   - [x] 95 gateway tests + 4 live Ollama tests · [x] End-to-end smoke over HTTP
-  - Moved: streaming + embeddings → Phase 7 · budgets → Phase 8
-- [ ] **Phase 3 — Document ingestion & understanding**
-  - [ ] Upload + validation · [ ] Extraction (text/images/bbox/labels) · [ ] OCR fallback hook
-  - [ ] Page summaries · [ ] Identification · [ ] Units/lessons · [ ] Job runner + events + resume
-  - [ ] Library UI · [ ] Upload UI · [ ] Replay steps ①–③
-- [ ] **Phase 4 — Interactive book**
-  - [ ] Section cut + typing · [ ] Generators ×5 + schemas · [ ] Crops · [ ] Section regenerate · [ ] Progress API
-  - [ ] Replay steps ④–⑥ · [ ] Reader spread + overlays · [ ] Side panel · [ ] Modals ×5 · [ ] Stars · [ ] Hala avatar
-- [ ] **Phase 5 — Hala's voice**
-  - [ ] TTS capability + Polly adapter · [ ] Fallback + browser speech · [ ] Audio cache · [ ] Karaoke + speed controls
-- [ ] **Phase 6 — Lesson video studio**
-  - [ ] Lesson writer · [ ] Verifier score · [ ] Scene planner · [ ] Cost estimate
-  - [ ] Renderer 16:9/9:16/1:1 · [ ] SRT/VTT + project JSON · [ ] Scene retry / cancel / resume
-  - [ ] Replay steps ④–⑦ · [ ] Video player
-- [ ] **Phase 7 — Teacher Hala tutor**
-  - [ ] Gateway: streaming (SSE) + embeddings capability · [ ] Chunking + FTS + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
-- [ ] **Phase 8 — Hardening & release readiness**
-  - [ ] Per-tenant budgets (warn + hard cap) · [ ] Upload hardening · [ ] Prompt-injection tests · [ ] Webhooks · [ ] Review/approve · [ ] Exports
-  - [ ] Playwright E2E · [ ] Perf baseline · [ ] Docker + runbook · [ ] Eval & cost reports
+  - Moved: streaming + embeddings → Phase 5 (tutor) · budgets → Phase 9 (pilot readiness)
+- [x] **Phase 3 — Document Intelligence** (validated 2026-12-28; awaiting review)
+  - [x] Original bilingual demo textbook (20 pp.) · [x] Upload validation + dedup · [x] Signed page images
+  - [x] Glyph-geometry extraction: bidi repair, headings, lists, boxes, tables, figures + labels, images, captions, labels, headers/footers
+  - [x] Scanned-page detection + flagging · [x] Text-quality score · [x] 100% AR/EN word accuracy on the demo book
+  - [x] Page summaries + page types (LLM) · [x] Identification (LLM + printed evidence) · [x] Outline (LLM + grounding + heuristic fallback)
+  - [x] FTS5 index with AR/EN normalisation + cited search · [x] Resumable job runner + event log + retry + restart recovery
+  - [x] Library UI · [x] Upload · [x] Engine replay ①–③ (live + replay) · [x] Book page (lessons, search, flagged pages)
+  - [x] 38 new tests + live end-to-end test · [x] Real E2E on local qwen3 with screenshots
+  - Not done: OCR of scanned pages (no OCR engine or vision model installed; pages are flagged instead)
+- [ ] **Phase 4 — Learning Content & Games**
+  - [ ] Section segmentation + typing · [ ] Generators ×5 + schemas + grounding · [ ] Section crops · [ ] Regenerate · [ ] Progress API
+  - [ ] Replay ④–⑥ · [ ] Reader spread + overlays · [ ] Side panel · [ ] Modals ×5 · [ ] Stars · [ ] Hala avatar · [ ] Narration (browser speech, labelled)
+- [ ] **Phase 5 — AI Tutor (Teacher Hala)**
+  - [ ] Gateway streaming + embeddings · [ ] Hybrid retrieval · [ ] Cited answers + refusal · [ ] Chat UI · [ ] Eval harness
+- [ ] **Phase 6 — Grids AI Studio (lesson video)**
+  - [ ] Lesson writer · [ ] Verifier · [ ] Word-timed TTS · [ ] Scene planner · [ ] Renderer ×3 ratios · [ ] SRT/VTT · [ ] Scene retry · [ ] Replay ④–⑦ · [ ] Player
+- [ ] **Phase 7 — Integration** · [ ] **Phase 8 — Testing & evaluation** · [ ] **Phase 9 — Pilot readiness**
 
 ### Suggested commits per phase
 | Phase | Commit message |
@@ -578,12 +568,13 @@ A box is ticked only after the phase is **implemented, run and validated**.
 | 0 | `docs: add requirements analysis and phased roadmap (Phase 0)` |
 | 1 | `chore: scaffold FastAPI backend, SQLite migrations, tenant auth and bilingual React shell (Phase 1)` |
 | 2 | `feat(gateway): unified AI gateway with provider adapters, model registry, routing, fallback and usage metering (Phase 2)` |
-| 3 | `feat(documents): PDF ingestion, understanding, lesson segmentation and replay UI (Phase 3)` |
-| 4 | `feat(learning): section generation and interactive book reader (Phase 4)` |
-| 5 | `feat(voice): word-timed TTS with caching and karaoke narration (Phase 5)` |
-| 6 | `feat(studio): lesson writer, verifier and FFmpeg lesson video renderer (Phase 6)` |
-| 7 | `feat(tutor): grounded Teacher Hala chat with citations (Phase 7)` |
-| 8 | `chore: hardening, E2E tests, evals and deployment docs (Phase 8)` |
+| 3 | `feat(documents): PDF ingestion, bidi-aware extraction, understanding, lesson outline, search index and engine replay UI (Phase 3)` |
+| 4 | `feat(learning): section segmentation, activity generators, interactive book reader with narration (Phase 4)` |
+| 5 | `feat(tutor): grounded Teacher Hala chat with hybrid retrieval and citations (Phase 5)` |
+| 6 | `feat(studio): lesson writer, verifier, word-timed voice and FFmpeg lesson video renderer (Phase 6)` |
+| 7 | `feat: end-to-end workflow integration, review/approve and exports (Phase 7)` |
+| 8 | `test: Playwright E2E, AR/EN evaluation, security and performance (Phase 8)` |
+| 9 | `chore: pilot readiness - budgets, Docker, runbooks, release checklist (Phase 9)` |
 
 ---
 
@@ -643,6 +634,16 @@ npm run dev            # http://localhost:5173 (proxies /v1 to :8000)
 ```
 Paste the tenant API key into the key field in the header. It is stored in `localStorage` for development only.
 
+### Try the demo textbook (Phase 3)
+With the backend and frontend running, open the app, paste your tenant key, click **Upload a book (PDF)** and pick
+`backend/demo/science-and-life-part-1.pdf`. The engine replay opens and follows the job live (about 2 minutes on
+local qwen3:8b). Or from the command line:
+```bash
+curl -H "Authorization: Bearer $KEY" -F "file=@backend/demo/science-and-life-part-1.pdf;type=application/pdf" http://localhost:8000/v1/documents
+```
+Regenerate the book (optional, needs Chrome/Edge): `cd backend && .venv/Scripts/python demo/make_demo_book.py`.
+Dev shortcut: `http://localhost:5173/?lang=en#key=<api key>&books/<id>/replay` stores the key (fragment only, never sent to a server) and opens a route.
+
 ### Tests
 ```bash
 cd backend && .venv/Scripts/python -m pytest -q                                # unit + mocked, no network
@@ -671,7 +672,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 | # | Question | Default taken |
 |---|---|---|
 | Q1 | The recordings contain **no spoken instructions**; scope was inferred from the demonstrated product. Is "rebuild the demonstrated engine (interactive book + lesson video + Hala tutor) on the E01 gateway" the intended scope? | Yes, as documented in §B and §D |
-| Q2 | Can you provide the **demo textbook PDF** (*العلوم والحياة – الصف الثامن – الجزء الأول*) and confirm its usage rights? | Tests use generated PDFs and the master PDF until then |
+| Q2 | ~~Demo textbook~~ **Resolved (2026-12-28):** use an original bilingual Grade 8 book | `backend/demo/science-and-life-part-1.pdf`, generated by `demo/make_demo_book.py` (§N.1) |
 | Q3 | Which **cloud credentials** will be available (AWS Bedrock/Polly, OpenAI, Gemini)? | Local Ollama for development. Cloud adapters are built and contract-tested with stubs |
 | Q4 | Hala's voice: is a specific voice required? | AWS Polly Arabic neural voice (supports word speech marks) |
 | Q5 | Is the engine replay a learner-facing showcase or an admin/teacher tool? | Teacher/admin view, reachable from the book card. The kids' reader is separate |
@@ -680,6 +681,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
+- Document Intelligence limitations are listed in §N.8.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -893,3 +895,110 @@ Result: **102 passed, 4 skipped** (default run, ~2 s). **4/4 live passed** with 
 - Circuit breaker and missing-model state are per process (fine for one instance; move to Redis when scaling out).
 - Local reasoning is batch-grade on this GPU (up to ~6 min). Use a cloud model for interactive reasoning.
 - Arabic quality varies by model and by input form (diacritics). Grounding and per-model evaluation are required before learner-facing use (§M.3).
+
+---
+
+## N. Document Intelligence — implementation (Phase 3)
+
+**Implemented and validated (2026-12-28).** Upload a textbook PDF and the engine opens it, reads and understands it, splits it into units and lessons, and indexes it for cited search. Every step is visible in the UI, live or replayed (Recordings 1 and 2, steps ①–③).
+
+### N.1 The demo textbook
+
+`backend/demo/science-and-life-part-1.pdf` (20 pages, 282 KB) is an **original** bilingual Grade 8 book written for this project. No curriculum pages were copied. `demo/make_demo_book.py` regenerates it.
+
+| Pages | Content | What it exercises |
+|---|---|---|
+| i–iii | Cover (EN + AR titles, "Grade 8 · Part 1"), contents table, bilingual introduction | identification, roman page labels, TOC |
+| 1–6 | **Unit 1: The Cell and Life**: 3 lessons + review | H1/H2/H3 headings, definition boxes, vector diagrams with labels, a bitmap figure, tables, numbered exercises, captions |
+| 7–11 | **Unit 2: Energy in Motion**: 3 lessons + review | formulas with `½`, `²`, `×`, worked-example tables |
+| 12–15 | **الوحدة الثالثة: الطقس والمناخ** (Unit 3: Weather and Climate, in Arabic): 2 lessons + review | RTL text with diacritics, Arabic tables in RTL column order, an Arabic-labelled diagram, numbers inside Arabic headings |
+| 16 | Bilingual glossary (EN · AR · meaning) | mixed-direction table cells |
+| 17 | Activity sheet, **rasterised with no text layer** | scanned-page detection and flagging |
+
+### N.2 Why the PDF is built with Chrome, and what extraction had to handle
+
+PyMuPDF's own PDF writer produced **broken Arabic**: presentation-form glyphs, and lam mapped to `Ǆ`. A pipeline tuned on that would be tuned to a broken generator. Most published PDFs come from browsers and DTP tools, so the book is printed by headless Chrome/Edge. That surfaced real-world defects, which extraction now repairs **from glyph geometry rather than trusting the PDF's text order**:
+
+| Producer artefact (measured) | Handling in `extract.py` |
+|---|---|
+| Arabic runs written in **visual** order when a number is embedded (`" الكتل الهوائية والجبهات3.1 الدرس"`) | Rebuild each visual line from glyph x-positions. Order words by line direction, and keep embedded opposite-direction runs (numbers, English) in their own order |
+| A letter carrying a diacritic is a **zero-width glyph** preceded by a "space" occupying its real box | Give the placeholder's box back to the letter. Attach each diacritic to the letter it sits over |
+| Real spaces sometimes missing, spurious spaces inserted | Ignore the PDF's space glyphs except as hints. Re-derive word breaks from gaps, with no gap breaks next to estimated boxes |
+| Italic (synthetic slant) boxes overlap | Word breaks by space-centre position |
+| Table borders drawn as thin **filled rectangles** (PyMuPDF's table finder sees none) | Own grid detector over thin rects and stroked lines. Words are assigned to cells, and Arabic tables are reversed to logical column order |
+| Mixed-direction single lines (`Glossary · مسرد المصطلحات`) | Paragraph direction from alignment for mixed blocks; single-script blocks follow their script. Digits don't vote (they are weak in bidi) |
+| Presentation-form code points | NFKC on those code points only, so `½` and `²` survive |
+
+**Measured result:** **100% word accuracy** for both Arabic (all diacritics intact) and English (1,521 words) against the book's source text (`tests/arabic_accuracy.py`).
+
+### N.3 Pipeline
+
+```mermaid
+flowchart LR
+  U["POST /v1/documents<br/>sniff %PDF · size · pages · password<br/>sha256 dedup per tenant"] --> Q[(jobs)]
+  Q --> O["① open<br/>extract blocks + bboxes<br/>render thumb/page PNGs"]
+  O --> R["② read<br/>LLM summary + page type<br/>per page (skips scans)"]
+  R --> I["② identify<br/>LLM identity<br/>+ printed grade/part override"]
+  I --> S["③ segment<br/>LLM outline → grounding<br/>→ heuristic fallback"]
+  S --> X["③ index<br/>chunks + FTS5<br/>AR/EN normalised"]
+  O & R & I & S & X -. "job_events (ts, step, kind, data)" .-> UI["Replay UI<br/>live poll or replay"]
+```
+
+- **Idempotent steps, so retry = resume.** Extraction is skipped if the pages exist, already-summarised pages aren't re-sent to the model, and segmentation and indexing rebuild cheaply. On startup the runner re-queues jobs that were `queued`/`running` (restart recovery, tested).
+- **Failure policy:** a job fails (retryable) only when **no model could be reached at all**. A bad answer for one page flags that page (`summary_failed`) and the job continues. Identity and outline fall back to deterministic heuristics.
+- **Grounding:** each LLM unit/lesson title must match (≥60% token overlap) an extracted heading on its page or ±1. Matches are snapped to the exact heading text and page; any miss rejects the whole outline and falls back to the heuristic (recorded as `outline_meta.rejected_reason`). For identification, **grade/part printed on the cover override the model**, recorded in `identity_meta.from_printed_text`.
+- **Ranges:** each lesson runs to the next one. The last unit stops before back matter (glossary), and trailing review pages stay in the unit but not in its last lesson.
+- **Provenance:** every summary, identity and outline stores the model id, prompt version (`p3.1`) and gateway request id. Model input has diacritics removed (§M.3 finding); stored text keeps them.
+
+### N.4 Live result on local qwen3:8b (RTX 3050 6 GB)
+
+| Measure | Result |
+|---|---|
+| End-to-end duration | **1 min 37 s – 2 min 16 s** over 3 runs (open 1 s · read 19 pages ~99 s · identify 4 s · segment 32 s · index <0.1 s) |
+| Outline | **LLM-produced and grounded**: 3 units, 8 lessons, correct page ranges, including the Arabic unit |
+| Identity | Title "Science and Life – Part 1", subject Science. The model returned grade and part as null; the printed cover supplied **grade 8, part 1** |
+| Summaries | 19/19 text pages. Arabic pages summarised in Arabic, with correct page types (contents, unit opener, lesson, exercises, review, glossary) |
+| Flags | the scanned worksheet (p17) → book status `needs_review` |
+| Search | `الكُتَلُ الهوائيّة` (air masses, with diacritics) → p13 "الدرس 3.1 …" (Lesson 3.1). `magnification` → p2 Lesson 1.1 (in the top 3) |
+| Known model slips | one Arabic summary rendered "3.1" as "الثالث والواحد" ("the third and the one"), and `subject_ar` / `title_alt` were left empty. These are cosmetic; review in Phase 7 |
+
+### N.5 UI (Recordings 1 and 2, steps ①–③)
+
+- **Library** (`#/`): grade chips → semester cards (Part 1 → Semester 1 "from the start of the year to winter", Part 2 → Semester 2 "from winter to summer") with cover thumbnails, status badges and book counts. **Upload a book (PDF)** opens the live replay.
+- **Engine replay** (`#/books/<id>/replay`): stepper ① opens the book ② reads & understands ③ splits it into lessons. It shows the page grid filling in with a big page counter, pages turning yellow as they're read (red when flagged), a stream of summaries, the identity card, and the colour-coded unit/lesson board ("8 lessons in 3 units"). **Pause / Next / Back**, plus "Replay of what the engine did · it actually took N" (real duration) or "Live". The same component follows a running job by polling its event log.
+- **Book page** (`#/books/<id>`): identity, counts, status, lessons board, cited search (page label + lesson + passage), flagged pages, delete.
+- Arabic and English UI, RTL/LTR, and book content in its own direction (`dir="auto"`).
+
+### N.6 API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /v1/documents` (multipart `file`) | 202 `{document, duplicate:false}`. Same file again → 200 `{duplicate:true}`. 415 not a PDF, 413 too large (`MAX_UPLOAD_MB`), 422 damaged / password-protected / too many pages (`MAX_PAGES`) |
+| `GET /v1/documents` · `GET /v1/documents/{id}` | summary list · detail with `pages[]` (label, type, summary, flags, `thumb_url`, `image_url`), `outline[]`, provenance |
+| `GET /v1/documents/{id}/pages/{n}` | blocks with kind, level, lang, text, bbox (PDF points), meta (table rows, figure labels) |
+| `GET /v1/documents/{id}/pages/{n}/image?size=thumb\|page&exp&sig` | **signed** URL (HMAC over tenant + document + expiry, 6 h), because `<img>` can't send the API key |
+| `GET /v1/documents/{id}/search?q=` | FTS5 bm25 over normalised text (diacritics, alef forms, ta marbuta, tatweel). Each hit has page, label, lesson, heading and passage |
+| `DELETE /v1/documents/{id}` | removes rows, FTS entries and files (409 while processing) |
+| `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events?after=` · `POST /v1/jobs/{id}/retry` | steps with status and duration · event log · resume a failed job |
+
+All of these are tenant-scoped. Another tenant gets **404** (tested), and a signature made for another tenant is rejected.
+
+### N.7 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_text.py` | 9 | script detection, Arabic repair/normalisation, LLM and search forms |
+| `test_extract.py` | 12 | page labels, footer removal, heading levels, bidi heading with number, mixed-direction heading, diacritics, **word accuracy vs source**, table cells and Arabic column order, figures/labels/captions/images, boxes and lists, scanned page, visual→logical unit test |
+| `test_documents.py` | 17 | full ingest with a prompt-aware fake model; event log for replay; page blocks; AR/EN search with citations and injection-safe queries; hallucinated outline rejected → heuristic; off-by-one outline snapped; page-level failure flags the page only; provider down → job fails → retry resumes without redoing work; resume skips finished summaries; printed grade/part override; identity fallback; duplicate upload; upload validation (not PDF, damaged, encrypted, too large, missing); tenant isolation (all endpoints); signed/forged/expired/cross-tenant image URLs; delete removes rows, files and index; restart recovery |
+| `test_live_ollama.py::test_ingest_demo_book_end_to_end` (opt-in) | 1 | real qwen3: grade 8, part 1, 3 units, 8 lessons, ≥18 summaries, Arabic summary, Arabic search |
+
+**Totals:** **141 passed, 5 skipped** (live, opt-in) in the default run. With `LIVE_OLLAMA=1`: **5/5 live passed** (ingest 97 s, suite 2 min 17 s).
+
+### N.8 Limitations (Phase 3)
+
+- **No OCR yet.** Scanned pages are detected and flagged `needs_review`, but their text isn't recovered: neither Tesseract nor a vision model is installed. A vision-capable model via the gateway is the planned route.
+- Merged/spanning table cells aren't modelled (grid assumption). Multi-column page layouts aren't reordered.
+- The outline heuristic expects "Unit/Lesson" (الوحدة/الدرس) style headings. Other books rely on the LLM outline passing grounding.
+- Search is keyword-only (FTS5). Vector/hybrid retrieval arrives with the tutor (Phase 5).
+- Single worker thread and local files (pilot scale).
+- Page summaries are generated in the page's language only; bilingual summaries would double model time.

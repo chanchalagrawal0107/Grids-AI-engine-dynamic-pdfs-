@@ -12,7 +12,9 @@ MIGRATIONS = Path(__file__).resolve().parents[1] / "migrations"
 
 def connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(path)
+    # One connection per request/job, used by one thread at a time; FastAPI may create it in a worker thread
+    # and use it from the event loop (async endpoints), hence check_same_thread=False.
+    conn = sqlite3.connect(path, check_same_thread=False, timeout=15)
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA journal_mode = WAL")

@@ -61,3 +61,32 @@ def test_structured_json_arabic(live_gw):
 def test_reasoning(live_gw):
     r = ask(live_gw, "A lens magnifies 40x and another 15x. Total magnification? Answer with the number only.", task="reasoning", temperature=0)
     assert "600" in r.content
+
+
+def test_ingest_demo_book_end_to_end(tmp_path):
+    """Phase 3 acceptance on real qwen3: upload -> open/read/identify/segment/index -> searchable, cited structure (~2 min)."""
+    from pathlib import Path
+
+    from fastapi.testclient import TestClient
+
+    from app.auth import create_tenant
+    from app.config import Settings
+    from app.main import create_app
+
+    s = Settings()
+    s.data_dir, s.db_path = tmp_path, tmp_path / "g.db"
+    app = create_app(s)
+    conn = connect(s.db_path)
+    _, key = create_tenant(conn, "live-school")
+    conn.close()
+    c, h = TestClient(app), {"Authorization": f"Bearer {key}"}
+    book = Path(__file__).resolve().parents[1] / "demo" / "science-and-life-part-1.pdf"
+    doc = c.post("/v1/documents", files={"file": (book.name, book.read_bytes(), "application/pdf")}, headers=h).json()["document"]
+    app.state.jobs.drain(900)
+    d = c.get(f"/v1/documents/{doc['id']}", headers=h).json()
+    assert d["status"] == "needs_review" and d["flagged_pages"] == 1  # the scanned worksheet
+    assert (d["grade"], d["part"], d["units"], d["lessons"]) == (8, 1, 3, 8)
+    assert sum(bool(p["summary"]) for p in d["pages"]) >= 18
+    assert re.search(r"[؀-ۿ]", d["pages"][15]["summary"])  # Arabic page summarised in Arabic
+    hits = c.get(f"/v1/documents/{doc['id']}/search", params={"q": "الكتل الهوائية"}, headers=h).json()["results"]
+    assert hits[0]["page"] == 16

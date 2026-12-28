@@ -10,11 +10,15 @@ from fastapi.responses import JSONResponse
 from .auth import current_tenant
 from .config import VERSION, Settings
 from .db import connect, get_db, migrate
+from .documents.api import router as documents_router
+from .documents.pipeline import make_ingest_handler
 from .gateway.api import router as gateway_router
 from .gateway.providers import build_providers
 from .gateway.registry import Registry
 from .gateway.schemas import GatewayError
 from .gateway.service import Gateway
+from .jobs import JobRunner
+from .storage import Storage
 
 # No-op if the host already configured logging. Log lines carry ids/status/timings only, never payloads or keys.
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -38,7 +42,12 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
         registry = Registry.load()
         gateway = Gateway(registry, build_providers(list(registry.providers)), settings.db_path)
     app.state.gateway = gateway
+    app.state.storage = Storage(settings.data_dir)
+    app.state.jobs = JobRunner(settings.db_path)
+    app.state.jobs.register("ingest_document", make_ingest_handler(app.state))
+    app.state.jobs.start()
     app.include_router(gateway_router)
+    app.include_router(documents_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,

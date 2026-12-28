@@ -24,4 +24,6 @@ class Settings:
         data_dir = Path(os.environ.get("DATA_DIR", "data"))
         self.data_dir = data_dir if data_dir.is_absolute() else ROOT / data_dir
         self.db_path = self.data_dir / "grids.db"
+        self.max_upload_bytes = int(os.environ.get("MAX_UPLOAD_MB", "50")) * 1024 * 1024
+        self.max_pages = int(os.environ.get("MAX_PAGES", "500"))
         self.cors_origins = [o.strip() for o in os.environ.get("CORS_ORIGINS", "http://localhost:5173").split(",") if o.strip()]

@@ -289,9 +289,20 @@ def test_models_providers_health_endpoints(ai_client, tenant, fakes):
     assert ai_client.get("/v1/ai/models", headers=h).json()["models"][1]["routable"] is False  # missing model now skipped
 
 
-def test_unhandled_errors_do_not_leak_internals(ai_client, tenant, fakes):
-    fakes["a"].script["main"] = [RuntimeError("db password=hunter2 at /srv/secret.py line 3")]
+def test_unhandled_errors_do_not_leak_internals(ai_client, tenant, gw, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("db password=hunter2 at /srv/secret.py line 3")
+
+    monkeypatch.setattr(gw, "generate", boom)
     _, h = tenant("t")
     r = gen(ai_client, h)
     assert r.status_code == 500
     assert r.json() == {"error": {"category": "internal", "message": "Internal server error", "request_id": r.headers["x-request-id"]}}
+
+
+def test_unexpected_adapter_exception_is_classified_not_raised(gw, tenant, fakes):
+    tid, _ = tenant("t")
+    fakes["a"].script["main"] = [RuntimeError("adapter bug")]
+    fakes["a"].script["small"] = [RuntimeError("adapter bug")]
+    res = gw.generate(GenerateRequest(messages=[{"role": "user", "content": "hi"}]), TenantPolicy(tid), "r")
+    assert res.model == "b/backup" and res.attempts[0].status == "provider_error"
