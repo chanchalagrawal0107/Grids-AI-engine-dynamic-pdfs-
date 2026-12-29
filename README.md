@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 6 — Grids AI Studio ✓ (awaiting review) · next: Phase 7 Knowledge outputs | 2026-12-29 |
+| In development | Phase 7 — Knowledge outputs ✓ (awaiting review) · next: Phase 8 Matn mode | 2026-12-29 |
 
 ---
 
@@ -29,6 +29,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [O. Learning Content & Games — implementation (Phase 4)](#o-learning-content--games--implementation-phase-4)
 - [P. AI Tutor — implementation (Phase 5)](#p-ai-tutor--implementation-phase-5)
 - [Q. Grids AI Studio — implementation (Phase 6)](#q-grids-ai-studio--implementation-phase-6)
+- [R. Knowledge outputs — implementation (Phase 7)](#r-knowledge-outputs--implementation-phase-7)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -389,8 +390,17 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** 10 new tests (real FFmpeg, ffprobe assertions), live Piper test, live end-to-end run, browser screenshots.
 10. **DoD:** R2-03…R2-09 and R3-04 demonstrable. Gaps in §Q.8.
 
-### Phase 7 — Knowledge outputs (E04; R3-02, R3-05, R3-07, R3-08)
-Book home (generated cover, summary, outputs menu with counts). Chapter **explanation articles** (sections, reading time, links to dialogue/book/full text). **Mind map** (ideas + relations per chapter, interactive). **Practice bank** (questions across the book, rounds of 10, chapter filter, mastery per chapter). Educator review/approve queue for AI-generated content.
+### Phase 7 — Knowledge outputs (E04; R3-02, R3-05, R3-07, R3-08) ✓
+1. **Objective:** give every book Recording 3's home page and outputs, all checked against the book, with a teacher in the loop.
+2. **Features:** book home (designed cover, summary, Continue reading, outputs menu with counts). Chapter **explanation articles** (sections, reading time, computed page citations, links to the dialogue, the book and the full text). **Mind map** (ideas + relations per chapter, cross-chapter links, interactive path highlighting). **Practice bank** (the book's exercises + checked questions, rounds of 10, chapter filter, mastery per chapter). **Teacher review queue** for all AI-written content.
+3. **Tasks:** migration (`knowledge`, `practice_questions`, `practice_answers`). `app/knowledge/{write,pipeline,api}.py`. Shared question checks moved into `studio/script.py`. Reader hides rejected activities.
+4. **Frontend:** book home card, Explanation, Mind map, Practice and Teacher review pages.
+5. **Backend:** a `knowledge` job (summary → explain → map → practice), knowledge/practice/review endpoints.
+6. **AI/ML:** prompt `p7.1`. Lexical verification and drops, computed citations, the independent answer check for generated questions, fallbacks from the book's own text.
+7. **Dependencies:** Phases 4–6.
+8. **Output:** on the demo book with local models: 3 articles (11 sections), 23 ideas / 34 relations, 44 practice questions (§R.2).
+9. **Validation:** 5 new tests, extended live acceptance test, browser screenshots.
+10. **DoD:** R3-02, R3-05, R3-07 and R3-08 demonstrable. Gaps in §R.6.
 
 ### Phase 8 — Matn mode: any document (R3-01, R3-03, R3-06, R3-09, R3-11)
 Upload with **output selection and cost estimate before starting**. Audience setting at upload. Article-level structure and citations (e.g. legal "مادة", "Article"). **Inserted-page flip-book** reader mode (chapter openers, quiz pages, tables, decision flows) with chapter tabs, index, zoom and large-text mode. **Template-based interactive explainers** (calculator, rule checker, comparison, decision flow) grounded in cited articles. **Exports**: offline website (ZIP), MP4, MP3, Markdown, annotated PDF, JSON, images. Scrollytelling 3D stories are optional (highest cost).
@@ -467,6 +477,9 @@ erDiagram
   lessons ||--o{ sections : groups
   documents ||--o{ media : has
   media ||--o{ media_scenes : has
+  documents ||--o{ knowledge : has
+  documents ||--o{ practice_questions : has
+  practice_questions ||--o{ practice_answers : records
   documents ||--o{ jobs : runs
   jobs ||--o{ job_events : logs
   tenants ||--o{ usage_logs : meters
@@ -494,6 +507,7 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET/PUT /v1/documents/{id}/progress` · `POST /v1/documents/{id}/process` | 4 ✓ | learner progress + stars · (re)run the pipeline |
 | `POST /v1/tts` · `GET /v1/audio/{id}` | 6 ✓ | narration + word marks, cached per text · signed audio |
 | `POST/GET /v1/documents/{id}/media` · `GET /v1/media/{id}` · `POST /v1/media/{id}/scenes/{n}/retry` · `POST /v1/media/{id}/render` · `GET /v1/media/{id}/files/{name}` | 6 ✓ | lesson/book videos and dialogues · project JSON · scene retry · extra aspect · signed files |
+| `POST/GET /v1/documents/{id}/knowledge` · `GET .../knowledge/articles/{unit}` · `GET .../knowledge/mindmap` · `GET .../practice[/round]` · `POST .../practice/answers` · `GET/POST .../review` | 7 ✓ | book home · articles · mind map · practice + mastery · teacher review |
 | `POST /v1/documents/{id}/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` (SSE) · `GET /v1/tutor/sessions/{id}` · `PATCH /v1/documents/{id}` | 5 ✓ | Hala chat · history · audience |
 
 ### External services
@@ -551,6 +565,7 @@ Target layout. Folders are created in the phase that needs them; there are no em
 │   │   ├── documents/          # (P3) E03
 │   │   ├── learning/           # (P4) E04: cut.py (sections) · generate.py (activities + grounding) · steps.py · api.py
 │   │   ├── studio/             # (P6) E05: voice.py (TTS cache) · script.py (writer + verifier + scenes) · render.py (frames, FFmpeg, captions) · pipeline.py · api.py
+│   │   ├── knowledge/          # (P7) E04: write.py (prompts + verification) · pipeline.py (knowledge job) · api.py (home, practice, review)
 │   │   └── tutor/              # (P5) E02
 │   └── tests/
 ├── frontend/
@@ -626,7 +641,14 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Replay ①–⑦ · [x] Video page · [x] Dialogue page (waveform, transcript, subtitle bar) · [x] Server voice for all narration (reader, pop-ups, tutor)
   - [x] 10 new tests + live Piper test + extended live acceptance · [x] Real-model runs with frames and browser screenshots
   - Not done: Polly live verification (no AWS credentials) · natural Palestinian dialect (needs a stronger Arabic model) · cost estimate before generation (Phase 8)
-- [ ] **Phase 7 — Knowledge outputs** · [ ] Book home · [ ] Chapter explanations · [ ] Mind map · [ ] Practice bank + mastery · [ ] Review queue
+- [x] **Phase 7 — Knowledge outputs** (validated 2026-12-29; awaiting review)
+  - [x] Book home: designed cover, summary + tags, Continue reading, outputs menu with counts
+  - [x] Chapter explanation articles with computed citations, reading time, read-aloud, dialogue/book/full-text links
+  - [x] Mind map: verified ideas and relations, cross-chapter links, interactive highlighting
+  - [x] Practice bank: book exercises + answer-checked questions, rounds of 10, chapter filter, mastery per chapter
+  - [x] Teacher review queue across activities, videos/dialogues, articles/maps and questions (rejections take effect for learners)
+  - [x] 5 new tests + extended live acceptance · [x] Real-model build with browser screenshots
+  - Not done: semantic check of mind-map relations · cross-lingual grounding · generated (image-model) cover · reviewer roles
 - [ ] **Phase 8 — Matn mode** · [ ] Output selection + cost estimate · [ ] Article citations · [ ] Inserted-page reader · [ ] Interactive explainers · [ ] Exports
 - [ ] **Phase 9 — Integration, testing, pilot readiness**
 
@@ -750,7 +772,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
-- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8; Studio in §Q.8.
+- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8; Studio in §Q.8; Knowledge outputs in §R.6.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -1121,7 +1143,7 @@ Sub-heading context carries across pages (an exercise list that continues on the
 | Whole book, upload → playable | **9 min 16 s** (Phase 3 steps ~2.2 min · cut 0.5 s · create 7 min for 22 model calls) |
 | Activities | **55**: 29 listen and 5 games (rules), 11 quizzes, 7 videos and 2 dialogues (model, validated), 1 fallback (an Arabic quiz that failed validation became a discussion) |
 | Quality, good | correct worked physics (KE = ½×2×3² = 18 J; PE = 3×10×2 = 60 J), printed Arabic choices kept in order, video narration explaining each labelled microscope part |
-| Quality, caught | one explanation used g = 9.8 instead of the book's 10 (support 0.2; such explanations are now dropped). One Arabic slide said fronts bring "clouds and **algae**" (الطحالب). It passed the overlap threshold, so its unsupported terms are now recorded for review. **Educator review (Phase 7) remains necessary before classroom use.** |
+| Quality, caught | one explanation used g = 9.8 instead of the book's 10 (support 0.2; such explanations are now dropped). One Arabic slide said fronts bring "clouds and **algae**" (الطحالب). It passed the overlap threshold, so its unsupported terms are now recorded for review. **Educator review remains necessary before classroom use** (the review queue exists since Phase 7, §R). |
 
 ### O.5 API
 
@@ -1168,7 +1190,7 @@ Sub-heading context carries across pages (an exercise list that continues on the
 - **Voice:** browser voices only. Quality and Arabic availability depend on the device (this dev machine has no Arabic voice). "Hala's voice recorded on first play and cached" (R1-15) needs server TTS with word timings. **Done in Phase 6** (§Q.1): narration now uses Hala's server voice and falls back to device voices.
 - **"Talk to Teacher Hala"** (free chat) is not shown yet. It arrives with the tutor (Phase 5). "I didn't understand" already gives grounded re-explanations.
 - **Diacritics:** generated Arabic text is not automatically diacritised (R1-22). The book's own text keeps its diacritics. Automatic tashkeel risks errors for children, so it needs a dedicated model or review.
-- **Grounding is lexical** (word overlap), so a single wrong word can pass (the "algae" case). Such terms are recorded, and educator review is planned for Phase 7.
+- **Grounding is lexical** (word overlap), so a single wrong word can pass (the "algae" case). Such terms are recorded and shown in the teacher review queue (Phase 7, §R).
 - Video slides reuse the section's book crop. External images (the recordings used Wikimedia Commons) are not sourced.
 - Local generation takes ~7 minutes per 20-page book. The reader shows activities as soon as the job finishes.
 
@@ -1346,7 +1368,7 @@ One job kind (`studio`) serves lesson videos, the book video and dialogues. Ever
 | `test_studio.py` | 10 | Piper word timings from alignments (Arabic "." syllable marks, sentence pauses, the estimated fallback); Polly byte → character offsets and error mapping; gateway speech fallback and metering (characters, seconds, cost); TTS cache per tenant, whitespace-normalised, signed links; verifier drops / answer check / dialogue cuts and flags; scene plan with answer reveal; **lesson video end to end** (scenes, provenance, MP4 probed with ffprobe at 1280×720 with audio, duration, VTT/SRT, replay events, steps, idempotent create, 9:16 render that reuses voices and leaves 16:9 segments untouched); **failed scene → retry re-renders only that scene**; colloquial Arabic two-voice dialogue (prompt register, alternating voices, turn timings, waveform, MP3); book video falling back to the book's own sentences; validation, tenant isolation, and a clear failure when no voice is configured |
 | `test_live_ollama.py` (opt-in) | +1, extended | real Piper voices have measured word timings (EN, AR, both roles); the live end-to-end test now also makes a lesson video and an Arabic dialogue |
 
-**Totals:** **181 passed, 6 skipped** (live, opt-in) in the default run.
+**Totals at the end of Phase 6:** **181 passed, 6 skipped** (live, opt-in) in the default run.
 
 ### Q.7 Setup
 
@@ -1367,4 +1389,92 @@ FFmpeg must be on PATH. Fonts: Arial (Windows) or DejaVu Sans (Linux) are found 
 - **Cost estimate before generation** (PDF-11/17) moves to Phase 8 with output selection. Speech cost is already metered per request.
 - **Images:** scenes reuse the book's own figures and pages. External images (the recordings used Wikimedia Commons) are not sourced.
 - **Rendering runs in the single in-process worker.** About 4–7 s of rendering per minute of video, plus voice and writing time.
-- Generated scripts start as `unreviewed`. The educator review queue is Phase 7.
+- Generated scripts start as `unreviewed` and appear in the teacher review queue (Phase 7, §R).
+
+---
+
+## R. Knowledge outputs — implementation (Phase 7)
+
+**Implemented and validated (2026-12-29).** Recording 3's book home and its outputs now exist for every book:
+- a summary with tags;
+- an **explanation article per chapter**;
+- an interactive **mind map**;
+- a **practice bank** with rounds of 10 and mastery per chapter;
+- a **teacher review queue** that covers everything AI has written for the book.
+
+A chapter is a unit of the outline.
+
+### R.1 The knowledge job
+
+```mermaid
+flowchart LR
+  S["summary<br/>(book)"] --> E["explain<br/>(article per chapter)"] --> M["map<br/>(ideas + relations per chapter)"] --> P["practice<br/>(book exercises + checked questions)"]
+```
+
+`POST /v1/documents/{id}/knowledge` starts one job, which builds only what is missing. It is idempotent per (kind, chapter), so a rerun makes no model calls; this is tested. Prompts are `p7.1`. Book text is delimited data, and the audience setting sets the tone.
+
+| Output | Verification (same rules as the studio, §Q.2) | Fallback (the book's own text) |
+|---|---|---|
+| **Summary** | Each sentence must reach ≥0.35 support in the book, or it is dropped. Tags must appear in the text | The first sentence of the first page summaries |
+| **Article** | Title, intro, 3–5 sections, tags and a takeaway. Sections below 0.35 support are dropped and recorded. **Page citations are computed** (the pages that best support each section), never taken from the model. Reading time is words ÷ 200 (English) or 140 (Arabic) per minute | One section per lesson, built from the lesson's first paragraph |
+| **Mind map** | 4–8 ideas. A label must come from the text (≥0.5 support) and duplicates are removed. A relation must join two different kept ideas, and repeats are removed. Cross-chapter links (ideas that share a content word) are computed on read | One idea per lesson, linked in order |
+| **Practice** | The book's own exercises (the Phase 4 quizzes on the chapter's pages) are imported once. Generated questions must have distinct options and an answer the text supports, and then pass the **independent answer check**. Questions and their "done" marker are written in one transaction, so a crash never duplicates questions | The book's exercises only |
+
+### R.2 Live results (local qwen3:8b, RTX 3050 6 GB, demo book)
+
+| Measure | Result |
+|---|---|
+| Whole build | **9 min 44 s**: summary 23 s · articles 2 min 47 s · mind maps 3 min 21 s · practice 3 min 13 s |
+| Articles | 3 chapters, 11 sections. Verifier scores **80 / 83 / 78 %**; no section dropped. Every citation falls on a page of its own chapter |
+| Mind map | 23 ideas, 34 relations (1 idea and 2 relations dropped) |
+| Practice bank | **44 questions**: 32 from the book's exercises, and 12 generated ones that passed both checks (out of 18 written: 6 failed the support check or the answer check) |
+| Summary | 1 of 4 sentences dropped: it described the Arabic unit in English, and word overlap cannot match languages (see R.6) |
+
+The live run showed a quality gap: some generated mind-map relations make no sense (e.g. "Mitosis → part of → Total magnification"). Relations are only checked structurally, so the prompt now asks for "only relations the text states or clearly implies". Relations are listed for teacher review.
+
+### R.3 API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /v1/documents/{id}/knowledge` | Builds what is missing (202). Returns the running job if one exists. 409 before the book is understood |
+| `GET /v1/documents/{id}/knowledge` | **Book home:** summary and tags, each chapter's article/map/question counts, totals (chapters, sections, ideas, relations, questions), ready videos and dialogues with their durations, the number of items to review, and the latest job |
+| `GET /v1/documents/{id}/knowledge/articles/{unit}` | The article, with citations as {page, label}. Includes the chapter's dialogue, if one exists |
+| `GET /v1/documents/{id}/knowledge/mindmap` | Ideas and relations per chapter, plus cross-chapter links |
+| `GET /v1/documents/{id}/practice?learner=` | Per chapter: total, answered, mastered and **mastery %**. Mastery = questions whose latest answer was right ÷ the chapter's questions |
+| `GET /v1/documents/{id}/practice/round?learner=&unit=&n=10` | A round: never-answered questions first, then the ones answered wrong, then the rest. **Answers are not sent** |
+| `POST /v1/documents/{id}/practice/answers` `{learner, question_id, choice}` | Checked on the server. Returns correct, the answer, the explanation, the pages and the chapter's new mastery |
+| `GET /v1/documents/{id}/review?status=` · `POST /v1/documents/{id}/review` `{type, id, decision, note?}` | Teacher review of AI-written activities, videos/dialogues, summary/articles/maps and generated questions. Rejected questions leave the bank; rejected activities leave the reader |
+
+All endpoints are tenant-scoped, and the learner is a pseudonymous device id, as for progress.
+
+### R.4 UI
+
+- **Book home** (the book page):
+  - a designed cover (colours and pattern derived from the title; no image model is used);
+  - the summary and tags;
+  - **Continue reading** (the last spread, remembered on the device);
+  - an **outputs menu** with counts, as in Recording 3: Explanation (chapters · sections), Watch & listen (videos · dialogues · durations), Mind map (ideas · relations), Practice (questions), Teacher review (to review).
+  - A "make" button and the build's progress appear when the outputs don't exist yet.
+- **Explanation** (`#/books/<id>/explain[/<unit>]`): chapter tabs and the article, right to left for Arabic. Tags, "N min read", page chips that open the reader, and the takeaway. **Listen** (Hala's voice, with karaoke across the whole article), **Listen to the dialogue** (or make one for the chapter), **Open in the book**, and **Full text**.
+- **Mind map** (`#/books/<id>/map`): one column per chapter. Lines are drawn between the measured cards, with dashed lines across chapters. Choosing an idea highlights its path and shows its detail, relations and page.
+- **Practice** (`#/books/<id>/practice`): a chapter filter with a mastery meter per chapter, then "Start a round of 10". After each answer: right/wrong, the explanation and the page. An end card, then another round.
+- **Teacher review** (`#/books/<id>/review`): filter by to review / approved / rejected / all. Each item shows its support score and the words not found in the book, with an optional note, **Approve** and **Reject**. Approved items show "Reviewed and approved by a teacher" instead of the AI note.
+- Checked in headless Edge against the live data: book home, English and Arabic articles, the mind map, practice and review.
+
+### R.5 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_knowledge.py` | 5 | Invented summary sentence, article section, takeaway and tags are dropped. Citations fall inside the chapter. The Arabic article stays Arabic. The invented idea and bad relations are removed. Practice = the book's exercises + 3 generated per chapter (unsupported answer, duplicate options and a disagreeing answer check are dropped). A rerun makes no model calls; job events. Rounds without answers; wrong then right answers update mastery; mastered questions come last; mastery is per learner; validation. Review queue across types: approve, reject (the question leaves the bank, the activity is marked for the reader), notes normalised, tenant isolation. A model failure falls back to the book's own text, and fallbacks are not queued as AI content. Pure checks for citations, reading time, map verification and cross links |
+| `test_live_ollama.py` (opt-in, extended) | — | The real build: summary, 3 chapters, ≥9 ideas, ≥20 questions, an Arabic article citing pages 15–18 |
+
+**Totals:** **186 passed, 6 skipped** (live, opt-in) in the default run.
+
+### R.6 Limitations (Phase 7)
+
+- **Mind-map relations are checked structurally, not semantically.** The live run produced some meaningless ones. Teachers review them; a judge model or an entailment check would be the next step.
+- **Grounding is lexical and per language.** An English summary of a bilingual book loses sentences about its Arabic chapters (measured). Cross-lingual support would need the embeddings from Phase 5.
+- **The cover is designed, not generated.** No image model is configured.
+- Review has **no roles**: any key of the tenant can approve. RBAC arrives with a user directory (PDF-14 "where required").
+- Mastery counts the latest answer per question. There is no spaced repetition or forgetting curve yet.
+- Building runs in the same single worker as ingest and the studio: about 10 minutes for the demo book on local models.

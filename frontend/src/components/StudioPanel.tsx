@@ -43,7 +43,7 @@ export default function StudioPanel({ doc }: { doc: DocDetail }) {
   }
 
   return (
-    <div className="card studio">
+    <div className="card studio" id="studio">
       <h2>{t("studio")}</h2>
       <p className="muted small">{t("studioHint")}</p>
       {error && <p className="notice error">{error}</p>}

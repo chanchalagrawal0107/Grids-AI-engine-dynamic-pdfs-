@@ -2,7 +2,11 @@ import { useEffect, useState } from "react";
 import { api, ApiError, getKey, setKey, type Health, type Me } from "./api";
 import { useI18n } from "./i18n";
 import Book from "./pages/Book";
+import Explain from "./pages/Explain";
 import Library from "./pages/Library";
+import MindMap from "./pages/MindMap";
+import Practice from "./pages/Practice";
+import Review from "./pages/Review";
 import MediaPage from "./pages/Media";
 import Reader from "./pages/Reader";
 import Replay from "./pages/Replay";
@@ -53,6 +57,10 @@ export default function App() {
   let page = <Library />;
   if (route[0] === "books" && route[1]) {
     if (route[2] === "replay") page = <Replay docId={route[1]} />;
+    else if (route[2] === "explain") page = <Explain docId={route[1]} unitId={route[3]} />;
+    else if (route[2] === "map") page = <MindMap key={route[1]} docId={route[1]} />;
+    else if (route[2] === "practice") page = <Practice key={route[1]} docId={route[1]} />;
+    else if (route[2] === "review") page = <Review key={route[1]} docId={route[1]} />;
     else if (route[2] === "media" && route[3]) page = route[4] === "replay" ? <StudioReplay key={route[3]} docId={route[1]} mediaId={route[3]} /> : <MediaPage key={route[3]} docId={route[1]} mediaId={route[3]} />;
     else if (route[2] === "read") page = <Reader key={route[1]} docId={route[1]} startPage={route[3] ? Number(route[3]) : undefined} openSection={route[4] === "ask" ? undefined : route[4]} ask={route[4] === "ask" && route[5] ? decodeURIComponent(route[5]) : undefined} />;
     else page = <Book docId={route[1]} />;

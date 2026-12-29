@@ -21,7 +21,8 @@ export default function Reader({ docId, startPage, openSection, ask }: { docId: 
 
   useEffect(() => {
     getDocument(docId).then(setDoc);
-    listSections(docId).then((all) => {
+    listSections(docId).then((every) => {
+      const all = every.filter((s) => s.review !== "rejected");  // a teacher rejected it (review queue)
       setSections(all);
       const deep = openSection && all.find((s) => s.id === openSection);  // deep link to one activity
       if (deep) setOpen(deep);
@@ -39,7 +40,13 @@ export default function Reader({ docId, startPage, openSection, ask }: { docId: 
   const si = Math.max(0, spreads.findIndex((s) => s.includes(startPage ?? firstLessonPage)));
   const go = (k: number) => {
     speech.stop();
-    location.hash = `#/books/${docId}/read/${spreads[Math.min(Math.max(k, 0), spreads.length - 1)][0]}`;
+    const page = spreads[Math.min(Math.max(k, 0), spreads.length - 1)][0];
+    try {
+      localStorage.setItem(`lastPage:${docId}`, String(page));  // "Continue reading" on the book home
+    } catch {
+      /* storage unavailable */
+    }
+    location.hash = `#/books/${docId}/read/${page}`;
   };
 
   useEffect(() => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { deleteDocument, getDocument, listSections, processDocument, searchDocument, type DocDetail, type SearchHit, type Section } from "../api";
 import { KIND_ICON } from "../components/Activities";
+import BookHome, { Cover, lastPage } from "../components/BookHome";
 import LessonBoard from "../components/LessonBoard";
 import StudioPanel from "../components/StudioPanel";
 import TutorChat from "../components/TutorChat";
@@ -35,7 +36,7 @@ export default function Book({ docId }: { docId: string }) {
   return (
     <section className="book">
       <div className="book-head card">
-        <img className="book-cover" src={doc.pages[0]?.thumb_url ?? doc.cover_url} alt="" />
+        <Cover title={doc.title ?? doc.filename} subtitle={doc.title_alt ?? subject ?? undefined} />
         <div className="grow">
           <h1 dir="auto">{doc.title ?? doc.filename}</h1>
           {doc.title_alt && <p dir="auto" className="muted">{doc.title_alt}</p>}
@@ -56,8 +57,9 @@ export default function Book({ docId }: { docId: string }) {
             </p>
           )}
           <div className="row">
+            {lastPage(docId) && <a className="btn primary" href={`#/books/${docId}/read/${lastPage(docId)}`}>{t("continueReading")}</a>}
             {sections && sections.length > 0 ? (
-              <a className="btn primary" href={`#/books/${docId}/read`}>{t("openForKids")}</a>
+              <a className={`btn ${lastPage(docId) ? "" : "primary"}`} href={`#/books/${docId}/read`}>{t("openForKids")}</a>
             ) : (
               <button className="btn primary" onClick={() => processDocument(docId).then(() => (location.hash = `#/books/${docId}/replay`))}>
                 {t("buildActivities")}
@@ -77,6 +79,7 @@ export default function Book({ docId }: { docId: string }) {
         </div>
       </div>
 
+      {doc.outline.length > 0 && <BookHome doc={doc} />}
       {doc.outline_meta.source === "heuristic" && <p className="muted small">{t("outlineHeuristic")}</p>}
       <LessonBoard units={doc.outline} pages={doc.pages} />
       {doc.outline.length > 0 && <StudioPanel doc={doc} />}

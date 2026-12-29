@@ -130,6 +130,7 @@ export type Section = {
   content: SectionContent | null;
   generator: string | null;
   ai_generated: boolean;
+  review: string | null;
   crop_url: string;
 };
 export type Progress = { learner: string; completed: Record<string, number | null>; lessons: Record<string, { done: number; total: number; stars: number }> };
@@ -258,3 +259,60 @@ export const createMedia = (docId: string, kind: MediaKind, scopeId?: string) =>
 export const getMedia = (id: string) => api<Media>(`/v1/media/${id}`);
 export const retryScene = (id: string, n: number) => api<MediaSummary>(`/v1/media/${id}/scenes/${n}/retry`, { method: "POST" });
 export const renderAspect = (id: string, aspect: Aspect) => api<MediaSummary>(`/v1/media/${id}/render`, json({ aspect }));
+
+// ---------------------------------------------------------------- knowledge outputs (Phase 7)
+
+export type ReviewState = "unreviewed" | "approved" | "rejected";
+export type UnitKnowledge = {
+  unit_id: string;
+  title: string;
+  start_page: number;
+  end_page: number;
+  article: { title: string; sections: number; reading_minutes: number; tags: string[]; review: ReviewState; lang: string } | null;
+  mindmap: { ideas: number; relations: number } | null;
+  questions: number;
+};
+export type Knowledge = {
+  summary: { summary: string; tags: string[]; review: ReviewState; lang: string; generator: string } | null;
+  units: UnitKnowledge[];
+  counts: { chapters: number; sections: number; ideas: number; relations: number; questions: number };
+  media: Partial<Record<MediaKind, { count: number; duration_ms: number | null }>>;
+  review: { unreviewed: number };
+  job: { id: string; status: Job["status"]; step: string | null } | null;
+};
+export type Article = {
+  unit_id: string;
+  unit: string;
+  start_page: number;
+  end_page: number;
+  lang: string;
+  title: string;
+  intro: string;
+  tags: string[];
+  sections: { heading: string; body: string; pages: { page: number; label: string }[] }[];
+  takeaway: string;
+  reading_minutes: number;
+  review: ReviewState;
+  generator: string;
+  dialogue: { id: string; status: string } | null;
+};
+export type MapUnit = { unit_id: string; title: string; review: ReviewState; ideas: { label: string; detail: string; pages: number[] }[]; relations: { source: number; target: number; label: string }[] };
+export type MindMap = { units: MapUnit[]; links: { source: [string, number]; target: [string, number]; shared: string[] }[] };
+export type UnitMastery = { unit_id: string; title: string; total: number; answered: number; mastered: number; mastery: number };
+export type PracticeQ = { id: string; unit_id: string; origin: "book" | "generated"; lang: string; question: string; options: string[]; pages: number[] };
+export type AnswerResult = { correct: boolean; answer: number; explanation: string; pages: number[]; unit: { total: number; mastered: number; mastery: number } };
+export type ReviewItem = { type: "section" | "media" | "knowledge" | "question"; id: string; kind: string; title: string; page: number | null; preview: string; score: number | null; unsupported: string[]; review: ReviewState; note: string | null };
+
+export const getKnowledge = (docId: string) => api<Knowledge>(`/v1/documents/${docId}/knowledge`);
+export const buildKnowledge = (docId: string) => api<{ job: { id: string } }>(`/v1/documents/${docId}/knowledge`, { method: "POST" });
+export const getArticle = (docId: string, unitId: string) => api<Article>(`/v1/documents/${docId}/knowledge/articles/${unitId}`);
+export const getMindMap = (docId: string) => api<MindMap>(`/v1/documents/${docId}/knowledge/mindmap`);
+export const getPractice = (docId: string, learner: string) => api<{ units: UnitMastery[]; total: number; mastery: number }>(`/v1/documents/${docId}/practice?learner=${learner}`);
+export const getRound = (docId: string, learner: string, unit?: string) =>
+  api<{ questions: PracticeQ[] }>(`/v1/documents/${docId}/practice/round?learner=${learner}${unit ? `&unit=${unit}` : ""}`).then((r) => r.questions);
+export const answerQuestion = (docId: string, learner: string, questionId: string, choice: number) =>
+  api<AnswerResult>(`/v1/documents/${docId}/practice/answers`, json({ learner, question_id: questionId, choice }));
+export const getReview = (docId: string, status: ReviewState | "all") =>
+  api<{ items: ReviewItem[]; counts: Record<ReviewState, number> }>(`/v1/documents/${docId}/review?status=${status}`);
+export const decide = (docId: string, item: Pick<ReviewItem, "type" | "id">, decision: ReviewState, note?: string) =>
+  api<ReviewItem>(`/v1/documents/${docId}/review`, json({ type: item.type, id: item.id, decision, note }));

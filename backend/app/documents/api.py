@@ -158,10 +158,11 @@ def delete_document(document_id: str, request: Request, tenant=Depends(current_t
 
 @router.get("/v1/jobs/{job_id}")
 def get_job(job_id: str, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+    from ..knowledge.pipeline import KNOWLEDGE_STEPS
     from ..studio.pipeline import STUDIO_STEPS
 
     kind = conn.execute("SELECT kind FROM jobs WHERE id = ? AND tenant_id = ?", (job_id, tenant["id"])).fetchone()
-    view = kind and job_view(conn, job_id, tenant["id"], STUDIO_STEPS if kind[0] == "studio" else INGEST_STEPS)
+    view = kind and job_view(conn, job_id, tenant["id"], {"studio": STUDIO_STEPS, "knowledge": KNOWLEDGE_STEPS}.get(kind[0], INGEST_STEPS))
     if view is None:
         raise HTTPException(404, "Job not found")
     return view

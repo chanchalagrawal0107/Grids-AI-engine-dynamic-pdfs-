@@ -147,11 +147,10 @@ def _verify(ctx, conn, media_id, sc, ask) -> None:
             script = _fallback(media, sc)
             report["fallback"] = True
             meta = {**meta, "generator": "fallback", "rejected": "failed verification"}
-        if script.get("questions"):  # word overlap can't check an answer (measured: "10x x 40x" marked as 100x), a second answer can
+        if script.get("questions"):
             qs = script["questions"]
             try:
-                check, _ = ask(S.answer_check_messages(qs, sc["pages"]), S.AnswerCheck, 600)
-                agreed = [q for q, a in zip(qs, check["answers"]) if a == q["answer"]] if len(check["answers"]) == len(qs) else []
+                agreed = S.agreed_questions(ask, qs, sc["pages"])
             except GatewayError as e:
                 if _is_fatal(e):
                     raise _fatal(e)

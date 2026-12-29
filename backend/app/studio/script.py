@@ -59,7 +59,7 @@ class LessonOut(BaseModel):
 
 
 class AnswerCheck(BaseModel):
-    answers: list[int] = Field(min_length=1, max_length=3)
+    answers: list[int] = Field(min_length=1, max_length=12)
 
 
 class Turn(BaseModel):
@@ -133,6 +133,25 @@ def answer_check_messages(questions: list[dict], pages: list) -> list[dict]:
 # ----------------------------------------------------------------------------- verification
 
 
+def check_questions(questions: list[dict], evidence: str) -> list[dict]:
+    """Distinct options, a valid answer that the text supports; an unsupported explanation is dropped (the question stays)."""
+    out = []
+    for q in questions:
+        opts = [o.strip() for o in q["options"]]
+        if len({search_norm(o) for o in opts}) != len(opts) or not 0 <= q["answer"] < len(opts) or support(opts[q["answer"]], evidence) < 0.5:
+            continue
+        expl = q.get("explanation", "").strip()
+        out.append({"question": q["question"].strip(), "options": opts, "answer": q["answer"], "explanation": expl if expl and support(expl, evidence) >= MIN_SUPPORT else ""})
+    return out
+
+
+def agreed_questions(ask, questions: list[dict], pages: list) -> list[dict]:
+    """Questions whose answer an independent second answer agrees with (raises GatewayError if the check can't run).
+    Word overlap can't check an answer (measured: "10x eyepiece x 40x objective" marked as 100x); a second answer can."""
+    check, _ = ask(answer_check_messages(questions, pages), AnswerCheck, 900)
+    return [q for q, a in zip(questions, check["answers"]) if a == q["answer"]] if len(check["answers"]) == len(questions) else []
+
+
 def verify_lesson(draft: dict, evidence: str) -> tuple[dict | None, dict]:
     """(verified script or None if too little survives, verifier report). Score = mean support of what was written (R2-05)."""
     items = [("key_point", t) for t in draft["key_points"]] + ([("summary", draft["summary"])] if draft.get("summary") else [])
@@ -142,13 +161,7 @@ def verify_lesson(draft: dict, evidence: str) -> tuple[dict | None, dict]:
     points = [s["text"] for s in scored if s["kind"] == "key_point" and ok(s)]
     norm = search_norm(evidence)
     words = [w for w in draft.get("words", []) if search_norm(w["term"]).strip() in norm and support(w["meaning"], evidence) >= MIN_SUPPORT]
-    questions = []
-    for q in draft.get("questions", []):
-        opts = [o.strip() for o in q["options"]]
-        if len({search_norm(o) for o in opts}) != len(opts) or not 0 <= q["answer"] < len(opts) or support(opts[q["answer"]], evidence) < 0.5:
-            continue
-        expl = q.get("explanation", "").strip()
-        questions.append({"question": q["question"].strip(), "options": opts, "answer": q["answer"], "explanation": expl if expl and support(expl, evidence) >= MIN_SUPPORT else ""})
+    questions = check_questions(draft.get("questions", []), evidence)
     summary = next((s["text"] for s in scored if s["kind"] == "summary" and ok(s)), "")
     report = {"score": score, "items": scored, "kept": {"key_points": len(points), "words": len(words), "questions": len(questions)},
               "dropped": {"key_points": len(draft["key_points"]) - len(points), "words": len(draft.get("words", [])) - len(words),

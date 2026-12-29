@@ -119,6 +119,14 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     a = c.get(f"/v1/media/{dia}", headers=h).json()
     assert a["status"] == "ready" and a["lang"] == "ar" and {s["speaker"] for s in a["scenes"]} == {"hala", "zaid"} and "audio" in a["files"]
 
+    # Phase 7: summary, chapter articles, mind maps and the practice bank on real qwen3, all verified
+    assert c.post(f"/v1/documents/{doc['id']}/knowledge", headers=h).status_code == 202
+    app.state.jobs.drain(2400)
+    k = c.get(f"/v1/documents/{doc['id']}/knowledge", headers=h).json()
+    assert k["job"]["status"] == "succeeded" and k["summary"]["summary"] and k["counts"]["chapters"] == 3
+    assert k["counts"]["ideas"] >= 9 and k["counts"]["questions"] >= 20
+    art = c.get(f"/v1/documents/{doc['id']}/knowledge/articles/{d['outline'][2]['id']}", headers=h).json()
+    assert art["lang"] == "ar" and len(art["sections"]) >= 2 and all(15 <= p["page"] <= 18 for s in art["sections"] for p in s["pages"])
 
 @pytest.mark.skipif(not VOICES.is_dir(), reason="no Piper voices in data/voices")
 def test_piper_voices_have_measured_word_timings():

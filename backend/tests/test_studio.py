@@ -96,6 +96,7 @@ class StudioFake(BookFake):
 
 def studio_registry(with_voice=True) -> Registry:
     base = make_registry().model_dump()
+    base["models"][0]["context_tokens"] = 8192  # as the real qwen3 window: chapter prompts carry up to 6000 characters of book text
     base["providers"]["v"] = {"priority": 5, "timeout_s": 5}
     if with_voice:
         base["models"].append({"id": "v/voice", "provider": "v", "model": "voice", "capabilities": ["speech_generation"], "languages": ["ar", "en"],

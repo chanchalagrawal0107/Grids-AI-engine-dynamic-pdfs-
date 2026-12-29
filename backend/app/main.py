@@ -14,6 +14,8 @@ from .documents.api import router as documents_router
 from .documents.pipeline import make_ingest_handler
 from .learning.api import router as learning_router
 from .studio.api import router as studio_router
+from .knowledge.api import router as knowledge_router
+from .knowledge.pipeline import make_knowledge_handler
 from .studio.pipeline import make_studio_handler
 from .tutor.api import router as tutor_router
 from .gateway.api import router as gateway_router
@@ -50,12 +52,14 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
     app.state.jobs = JobRunner(settings.db_path)
     app.state.jobs.register("ingest_document", make_ingest_handler(app.state))
     app.state.jobs.register("studio", make_studio_handler(app.state))
+    app.state.jobs.register("knowledge", make_knowledge_handler(app.state))
     app.state.jobs.start()
     app.include_router(gateway_router)
     app.include_router(documents_router)
     app.include_router(learning_router)
     app.include_router(tutor_router)
     app.include_router(studio_router)
+    app.include_router(knowledge_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
