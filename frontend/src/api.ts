@@ -196,3 +196,65 @@ export async function askTutor(sessionId: string, content: string, page: number 
     }
   }
 }
+
+// ---------------------------------------------------------------- studio (Phase 6)
+
+export type Mark = { start_ms: number; end_ms: number; char_start: number; char_end: number };
+export type TtsAsset = { id: string; url: string; format: string; duration_ms: number; marks: Mark[]; marks_estimated: boolean; model: string; cached: boolean };
+export const tts = (text: string, lang: string, voice = "hala") =>
+  api<TtsAsset>("/v1/tts", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ text, lang, voice }) });
+
+export type MediaKind = "lesson_video" | "book_video" | "dialogue";
+export type Aspect = "16:9" | "9:16" | "1:1";
+export type MediaSummary = {
+  id: string;
+  document_id: string;
+  kind: MediaKind;
+  scope_id: string | null;
+  lang: "ar" | "en";
+  title: string;
+  status: "queued" | "running" | "ready" | "failed";
+  job_id: string | null;
+  aspects: Aspect[];
+  duration_ms: number | null;
+  score: number | null;
+};
+export type Scene = {
+  n: number;
+  kind: "start" | "image" | "word" | "question" | "end" | "turn";
+  speaker: "hala" | "zaid";
+  narration: string;
+  data: Record<string, any>;
+  status: "pending" | "ready" | "failed";
+  error: string | null;
+  duration_ms: number | null;
+  marks: Mark[];
+  marks_estimated: boolean;
+  start_ms: number | null;
+  audio_url: string | null;
+};
+export type LessonScript = {
+  title: string;
+  greeting: string;
+  key_points: string[];
+  words: { term: string; meaning: string }[];
+  questions: { question: string; options: string[]; answer: number; explanation: string }[];
+  summary: string;
+  closing: string;
+};
+export type DialogueScript = { title: string; turns: { speaker: "hala" | "zaid"; text: string }[] };
+export type Media = MediaSummary & {
+  script: LessonScript | DialogueScript | null;
+  verify: { score: number; fallback?: boolean; dropped?: Record<string, number>; flagged_turns?: number[] } | null;
+  meta: { generator?: string; ai_generated?: boolean; model?: string; audience?: string };
+  outputs: { duration_ms?: number; audio?: { file: string; peaks: number[] }; videos?: Record<string, { file: string; duration_ms: number }> };
+  files: Partial<Record<Aspect | "srt" | "vtt" | "audio", string>>;
+  scenes: Scene[];
+};
+
+const json = (body: unknown) => ({ method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+export const listMedia = (docId: string) => api<{ media: MediaSummary[] }>(`/v1/documents/${docId}/media`).then((r) => r.media);
+export const createMedia = (docId: string, kind: MediaKind, scopeId?: string) => api<MediaSummary>(`/v1/documents/${docId}/media`, json({ kind, scope_id: scopeId }));
+export const getMedia = (id: string) => api<Media>(`/v1/media/${id}`);
+export const retryScene = (id: string, n: number) => api<MediaSummary>(`/v1/media/${id}/scenes/${n}/retry`, { method: "POST" });
+export const renderAspect = (id: string, aspect: Aspect) => api<MediaSummary>(`/v1/media/${id}/render`, json({ aspect }));

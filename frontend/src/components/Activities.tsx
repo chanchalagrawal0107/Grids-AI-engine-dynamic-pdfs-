@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { explainSection, type DialogueQ, type QuizQ, type Section } from "../api";
 import { useI18n, type MsgKey } from "../i18n";
-import { Karaoke, type Speech } from "../speech";
+import { Karaoke, VoiceNotes, type Speech } from "../speech";
 import Hala, { type Mood } from "./Hala";
 
 type Say = (text: string, opts?: { mood?: Mood; onEnd?: () => void }) => void;
@@ -276,7 +276,7 @@ export default function SectionModal({ docId, section, lessonTitle, speech, onCl
             <button className="speaker" onClick={() => speech.speak(bubble, lang)} aria-label={t("listenAgain")}>🔊</button>
           </div>
         </div>
-        {speech.state.voiceMissing && <p className="muted small">{t("noVoice")}</p>}
+        <VoiceNotes speech={speech} t={t} />
         <Body section={section} speech={speech} say={say} onDone={onComplete} />
         {section.ai_generated && <p className="muted small ai-note">{t("aiNote")}</p>}
       </div>

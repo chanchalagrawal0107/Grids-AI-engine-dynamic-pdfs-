@@ -24,6 +24,14 @@ timeout_s = 60
 priority = 3
 timeout_s = 60
 
+[providers.polly]
+priority = 2
+timeout_s = 30
+
+[providers.piper]
+priority = 5             # local fallback voice: used when no cloud voice is configured
+timeout_s = 120
+
 # ---------------------------------------------------------------- local (Ollama)
 
 [[models]]
@@ -112,3 +120,31 @@ languages = ["ar", "en"]
 context_tokens = 8191
 status = "available"
 notes = "Not verified live (no OpenAI key yet)."
+
+# ---------------------------------------------------------------- speech (narration with word timings)
+# Voices are roles: "hala" (the teacher, female) and "zaid" (the second voice in dialogues, male), per language.
+
+[[models]]
+id = "polly/neural"
+provider = "polly"
+model = "neural"
+capabilities = ["speech_generation"]
+languages = ["ar", "en"]
+status = "available"
+default = true
+options = { voices = { hala_ar = "Hala", zaid_ar = "Zayd", hala_en = "Joanna", zaid_en = "Matthew" }, language_codes = { ar = "ar-AE", en = "en-US" } }
+price_per_mchar = 16.0           # USD, neural voices; validate before procurement
+price_effective = "2026-12-29"
+notes = "Not verified live (no AWS credentials yet). Word speech marks give exact word timings."
+
+[[models]]
+id = "piper/local"
+provider = "piper"
+model = "piper"
+capabilities = ["speech_generation"]
+languages = ["ar", "en"]
+status = "available"
+default = true
+# Local voices have no female Arabic speaker: Hala's Arabic voice is the second male voice with its pitch raised (tunable).
+options = { voices = { hala_ar = "ar_JO-clartts-medium", zaid_ar = "ar_JO-kareem-medium", hala_en = "en_US-lessac-medium", zaid_en = "en_US-ryan-medium" }, pitch = { hala_ar = 1.18 } }
+notes = "Verified 2026-12-29: offline on CPU, word timings from phoneme alignments, ~1 s per Arabic sentence. Download: python -m piper_tts.download_voices --download-dir data/voices <voice>"

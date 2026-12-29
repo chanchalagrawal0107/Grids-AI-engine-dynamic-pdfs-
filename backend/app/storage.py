@@ -38,6 +38,12 @@ class Storage:
     def section_image(self, tenant_id: str, document_id: str, section_id: str) -> Path:
         return self.doc_dir(tenant_id, document_id) / "sections" / f"{section_id}.png"
 
+    def audio_file(self, tenant_id: str, asset_id: str, fmt: str) -> Path:
+        return self.root / "tenants" / tenant_id / "audio" / f"{asset_id}.{fmt}"
+
+    def media_dir(self, tenant_id: str, document_id: str, media_id: str) -> Path:
+        return self.doc_dir(tenant_id, document_id) / "media" / media_id
+
     def delete_document(self, tenant_id: str, document_id: str) -> None:
         shutil.rmtree(self.doc_dir(tenant_id, document_id), ignore_errors=True)
 

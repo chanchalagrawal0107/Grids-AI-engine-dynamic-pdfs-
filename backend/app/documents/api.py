@@ -29,7 +29,7 @@ def _image_url(doc_id: str, page_no: int, size: str, token: dict) -> str:
 
 def _summary(conn, request: Request, d: sqlite3.Row) -> dict:
     token = request.app.state.storage.sign(d["tenant_id"], d["id"])
-    job = conn.execute("SELECT id, status FROM jobs WHERE document_id = ? ORDER BY created_at DESC LIMIT 1", (d["id"],)).fetchone()
+    job = conn.execute("SELECT id, status FROM jobs WHERE document_id = ? AND kind = 'ingest_document' ORDER BY created_at DESC LIMIT 1", (d["id"],)).fetchone()
     counts = conn.execute(
         "SELECT (SELECT COUNT(*) FROM units WHERE document_id = ?), (SELECT COUNT(*) FROM lessons WHERE document_id = ?), "
         "(SELECT COUNT(*) FROM pages WHERE document_id = ? AND flags != '[]')", (d["id"],) * 3).fetchone()
@@ -158,7 +158,10 @@ def delete_document(document_id: str, request: Request, tenant=Depends(current_t
 
 @router.get("/v1/jobs/{job_id}")
 def get_job(job_id: str, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
-    view = job_view(conn, job_id, tenant["id"], INGEST_STEPS)
+    from ..studio.pipeline import STUDIO_STEPS
+
+    kind = conn.execute("SELECT kind FROM jobs WHERE id = ? AND tenant_id = ?", (job_id, tenant["id"])).fetchone()
+    view = kind and job_view(conn, job_id, tenant["id"], STUDIO_STEPS if kind[0] == "studio" else INGEST_STEPS)
     if view is None:
         raise HTTPException(404, "Job not found")
     return view

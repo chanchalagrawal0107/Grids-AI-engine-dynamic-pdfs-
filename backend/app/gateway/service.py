@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..db import connect
 from . import usage
-from .providers.base import Provider, ProviderCall, ProviderReply
+from .providers.base import Provider, ProviderCall, ProviderReply, SpeechReply
 from .registry import ModelSpec, Registry
 from .router import LiveState, TenantPolicy, detect_language, route
 from .schemas import (FALLBACK_OK, RETRYABLE, Attempt, Capability, EmbedRequest, EmbedResponse, ErrorCategory as C, GatewayError, GenerateRequest,
@@ -275,7 +275,6 @@ class Gateway:
         be compared: an index built with model X must be queried with model X, so a pinned call never falls back."""
         started = time.monotonic()
         base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": "embed", "language": None}
-        live = self.live_state()
         allowed = lambda p: policy.providers is None or p in policy.providers  # noqa: E731
         wanted = pin or req.model
         try:
@@ -291,12 +290,7 @@ class Gateway:
                     raise GatewayError(C.forbidden, f"This tenant may not use provider '{spec.provider}'")
                 candidates = [spec]
             else:
-                order = {m.id: i for i, m in enumerate(self.registry.models)}
-                candidates = sorted(
-                    (m for m in self.registry.models if m.status == "available" and Capability.embeddings in m.capabilities and allowed(m.provider)
-                     and m.provider in live.configured and m.provider not in live.open_circuits and m.id not in live.unavailable_models),
-                    key=lambda m: (self.registry.providers[m.provider].priority, not m.default, order[m.id]),
-                )[: 1 + self.registry.gateway.max_fallbacks]
+                candidates = self._capable(Capability.embeddings, policy)
                 if not candidates:
                     raise GatewayError(C.unsupported_capability, "No configured model produces embeddings")
         except GatewayError as e:
@@ -332,6 +326,53 @@ class Gateway:
             self._record(rows)
             return EmbedResponse(request_id=request_id, provider=spec.provider, model=spec.id, provider_model=spec.model, dims=len(vectors[0]),
                                  vectors=vectors, input_tokens=tokens, duration_ms=int((time.monotonic() - started) * 1000))
+        self._record(rows)
+        raise GatewayError(last.category, last.message if len(attempts) == 1 else f"All {len(attempts)} attempts failed; last error: {last.message}", attempts)
+
+    def _capable(self, capability: Capability, policy: TenantPolicy, language: str | None = None) -> list[ModelSpec]:
+        """Routable models with a capability (embeddings, speech), in fallback order."""
+        live, order = self.live_state(), {m.id: i for i, m in enumerate(self.registry.models)}
+        return sorted(
+            (m for m in self.registry.models if m.status == "available" and capability in m.capabilities and (language is None or language in m.languages)
+             and (policy.providers is None or m.provider in policy.providers)
+             and m.provider in live.configured and m.provider not in live.open_circuits and m.id not in live.unavailable_models),
+            key=lambda m: (self.registry.providers[m.provider].priority, not m.default, order[m.id]),
+        )[: 1 + self.registry.gateway.max_fallbacks]
+
+    # ------------------------------------------------------------------ speech
+
+    def speech_candidates(self, language: str, policy: TenantPolicy) -> list[ModelSpec]:
+        return self._capable(Capability.speech_generation, policy, language)
+
+    def speak(self, text: str, language: str, voice: str, policy: TenantPolicy, request_id: str,
+              candidates: list[ModelSpec] | None = None) -> tuple[SpeechReply, ModelSpec]:
+        """Narration audio + word timings. `voice` is a role (hala | zaid); each model maps it to one of its voices."""
+        base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": "tts", "language": language, "characters": len(text)}
+        candidates = self.speech_candidates(language, policy) if candidates is None else candidates
+        if not candidates:
+            self._record([{**base, "attempt": 0, "status": "error", "error_category": C.unsupported_capability.value, "duration_ms": 0}])
+            raise GatewayError(C.unsupported_capability, f"No configured voice for language '{language}'")
+        rows, attempts, last = [], [], None
+        for spec in candidates:
+            provider, t = self.providers[spec.provider], time.monotonic()
+            try:
+                if not hasattr(provider, "speak"):
+                    raise GatewayError(C.unsupported_capability, f"{spec.provider}: adapter has no speech")
+                reply = provider.speak(spec.model, text, language, voice, spec.options, self.registry.providers[spec.provider].timeout_s)
+            except GatewayError as e:
+                ms = int((time.monotonic() - t) * 1000)
+                last = e
+                self._note(spec, e)
+                attempts.append(Attempt(provider=spec.provider, model=spec.id, status=e.category.value, duration_ms=ms))
+                rows.append({**base, "attempt": len(attempts), "provider": spec.provider, "model": spec.id, "status": "error", "error_category": e.category.value, "duration_ms": ms})
+                if e.category not in FALLBACK_OK and e.category != C.unsupported_capability:
+                    break
+                continue
+            self._note(spec, None)
+            rows.append({**base, "attempt": len(attempts) + 1, "provider": spec.provider, "model": spec.id, "status": "ok", "duration_ms": int((time.monotonic() - t) * 1000),
+                         "media_seconds": reply.duration_ms / 1000 if reply.duration_ms else None, "cost_usd": spec.char_cost(len(text))})
+            self._record(rows)
+            return reply, spec
         self._record(rows)
         raise GatewayError(last.category, last.message if len(attempts) == 1 else f"All {len(attempts)} attempts failed; last error: {last.message}", attempts)
 

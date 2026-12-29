@@ -2,7 +2,7 @@
 import sqlite3
 from typing import Any
 
-COLUMNS = ("tenant_id", "request_id", "attempt", "task", "language", "provider", "model", "status", "error_category", "input_tokens", "output_tokens", "duration_ms", "cost_usd")
+COLUMNS = ("tenant_id", "request_id", "attempt", "task", "language", "provider", "model", "status", "error_category", "input_tokens", "output_tokens", "duration_ms", "cost_usd", "characters", "media_seconds")
 
 
 def record(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> None:
@@ -23,7 +23,8 @@ def summary(conn: sqlite3.Connection, tenant_id: str, since: str | None = None, 
         f"""SELECT COUNT(DISTINCT request_id) AS requests, COUNT(*) AS attempts,
                    SUM(status = 'ok') AS ok_attempts, SUM(status = 'error') AS error_attempts,
                    SUM(input_tokens) AS input_tokens, SUM(output_tokens) AS output_tokens,
-                   SUM(cost_usd) AS cost_usd, SUM(duration_ms) AS duration_ms
+                   SUM(cost_usd) AS cost_usd, SUM(duration_ms) AS duration_ms,
+                   SUM(characters) AS characters, SUM(media_seconds) AS media_seconds
             FROM usage_logs WHERE {where}""",
         args,
     ).fetchone()

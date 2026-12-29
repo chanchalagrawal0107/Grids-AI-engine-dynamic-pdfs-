@@ -80,14 +80,15 @@ class BedrockProvider:
             raise GatewayError(C.provider_error, "bedrock: unexpected response shape")
 
     @staticmethod
-    def _classify(e: Exception) -> GatewayError:
+    def _classify(e: Exception, name: str = "bedrock") -> GatewayError:
+        """botocore errors -> GatewayError (shared by every AWS adapter)."""
         code = getattr(e, "response", {}).get("Error", {}).get("Code") if hasattr(e, "response") else None
         if code:
             category = _CODES.get(code, C.provider_error)
-            msg = f"bedrock: {code}" if category == C.provider_auth else f"bedrock: {code}: {redact(str(e), 200)}"
+            msg = f"{name}: {code}" if category == C.provider_auth else f"{name}: {code}: {redact(str(e), 200)}"
             return GatewayError(category, msg)
         if "Timeout" in type(e).__name__:
-            return GatewayError(C.timeout, "bedrock: request timed out")
+            return GatewayError(C.timeout, f"{name}: request timed out")
         if type(e).__name__ in ("EndpointConnectionError", "ConnectionClosedError", "ConnectTimeoutError"):
-            return GatewayError(C.provider_unavailable, f"bedrock: cannot connect ({type(e).__name__})")
-        return GatewayError(C.provider_error, f"bedrock: {type(e).__name__}")
+            return GatewayError(C.provider_unavailable, f"{name}: cannot connect ({type(e).__name__})")
+        return GatewayError(C.provider_error, f"{name}: {type(e).__name__}")

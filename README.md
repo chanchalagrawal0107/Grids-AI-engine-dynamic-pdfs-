@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 5 — AI Tutor ✓ (awaiting review) · next: Phase 6 Studio | 2026-12-28 |
+| In development | Phase 6 — Grids AI Studio ✓ (awaiting review) · next: Phase 7 Knowledge outputs | 2026-12-29 |
 
 ---
 
@@ -28,6 +28,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [N. Document Intelligence — implementation (Phase 3)](#n-document-intelligence--implementation-phase-3)
 - [O. Learning Content & Games — implementation (Phase 4)](#o-learning-content--games--implementation-phase-4)
 - [P. AI Tutor — implementation (Phase 5)](#p-ai-tutor--implementation-phase-5)
+- [Q. Grids AI Studio — implementation (Phase 6)](#q-grids-ai-studio--implementation-phase-6)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -376,8 +377,17 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** mocked adapter and retrieval tests, tenant isolation, SSE format, a live eval report.
 10. **DoD:** eval report produced; refusal and citation behaviour tested.
 
-### Phase 6 — Grids AI Studio: voices, videos and dialogues (E05; R2 steps ④–⑦, R3-04)
-Word-timed TTS (AWS Polly when credentialed; a clearly labelled fallback otherwise), cached per content ("recorded on first play", R1-15). **Lesson video** (writer → verifier score → voice → scenes → FFmpeg MP4 16:9/9:16/1:1 + SRT/VTT, scene-level retry). **Book overview video**. **Two-voice dialogues** (Hala & Zaid) per chapter and for the book, in the audience's register (colloquial for general audiences), with transcript and synchronised subtitles. Replay steps ④–⑦ of Recording 2. Video and audio players.
+### Phase 6 — Grids AI Studio: voices, videos and dialogues (E05; R2 steps ④–⑦, R3-04) ✓
+1. **Objective:** turn a lesson, a unit or the whole book into narrated videos and two-voice audio dialogues, checked against the book.
+2. **Features:** word-timed TTS as a gateway capability (AWS Polly when credentialed; offline Piper as the labelled fallback), cached per text ("recorded on first play", R1-15). **Lesson video** (writer → verifier score + independent answer check → scenes → voice → FFmpeg MP4 16:9/9:16/1:1 + SRT/VTT, scene-level retry). **Book overview video.** **Two-voice dialogues** (Hala & Zaid) per unit and for the book, in the audience's register (colloquial for general audiences), with transcript and synchronised subtitles. Replay of Recording 2's steps ①–⑦. Video and dialogue players.
+3. **Tasks:** migration (`audio_assets`, `media`, `media_scenes`, usage characters/seconds). Gateway `speak()` + Piper and Polly adapters. `app/studio/*` (voice cache, script + verifier, renderer, job pipeline, API). Server voices in the reader's narration hook.
+4. **Frontend:** "Studio" card on the book page, studio replay ①–⑦, video page (aspects, captions, scenes with retry, downloads), dialogue page (waveform, transcript, subtitle bar).
+5. **Backend:** `app/gateway/providers/{piper,polly}.py`, `app/studio/{voice,script,render,pipeline,api}.py`.
+6. **AI/ML:** prompt `p6.1`. Lexical verifier score, unsupported lines dropped, independent answer check for quiz questions, dialogue turns cut or flagged by support.
+7. **Dependencies:** Phases 2–5, FFmpeg.
+8. **Output:** a 59 s English lesson video, a 36 s Arabic lesson video, a 56 s book overview and a 1 min 35 s Arabic dialogue from the demo book on local models (§Q.3).
+9. **Validation:** 10 new tests (real FFmpeg, ffprobe assertions), live Piper test, live end-to-end run, browser screenshots.
+10. **DoD:** R2-03…R2-09 and R3-04 demonstrable. Gaps in §Q.8.
 
 ### Phase 7 — Knowledge outputs (E04; R3-02, R3-05, R3-07, R3-08)
 Book home (generated cover, summary, outputs menu with counts). Chapter **explanation articles** (sections, reading time, links to dialogue/book/full text). **Mind map** (ideas + relations per chapter, interactive). **Practice bank** (questions across the book, rounds of 10, chapter filter, mastery per chapter). Educator review/approve queue for AI-generated content.
@@ -455,8 +465,8 @@ erDiagram
   units ||--o{ lessons : has
   pages ||--o{ sections : has
   lessons ||--o{ sections : groups
-  lessons ||--o{ videos : has
-  videos ||--o{ scenes : has
+  documents ||--o{ media : has
+  media ||--o{ media_scenes : has
   documents ||--o{ jobs : runs
   jobs ||--o{ job_events : logs
   tenants ||--o{ usage_logs : meters
@@ -482,8 +492,8 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `GET /v1/jobs/{id}` · `GET /v1/jobs/{id}/events` · `POST /v1/jobs/{id}/retry` | 3 ✓ | status · replay log · resume |
 | `GET /v1/documents/{id}/sections` · `GET .../sections/{sid}/image` · `POST .../sections/{sid}/regenerate` · `POST .../sections/{sid}/explain` | 4 ✓ | activities · signed crop · rebuild one · "I didn't understand" |
 | `GET/PUT /v1/documents/{id}/progress` · `POST /v1/documents/{id}/process` | 4 ✓ | learner progress + stars · (re)run the pipeline |
-| `POST /v1/tts` | 4/6 | narration + word marks (cached, planned) |
-| `POST /v1/documents/{id}/lessons/{lid}/video` · `POST /v1/videos/{vid}/scenes/{n}/retry` | 6 | lesson video (planned) |
+| `POST /v1/tts` · `GET /v1/audio/{id}` | 6 ✓ | narration + word marks, cached per text · signed audio |
+| `POST/GET /v1/documents/{id}/media` · `GET /v1/media/{id}` · `POST /v1/media/{id}/scenes/{n}/retry` · `POST /v1/media/{id}/render` · `GET /v1/media/{id}/files/{name}` | 6 ✓ | lesson/book videos and dialogues · project JSON · scene retry · extra aspect · signed files |
 | `POST /v1/documents/{id}/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` (SSE) · `GET /v1/tutor/sessions/{id}` · `PATCH /v1/documents/{id}` | 5 ✓ | Hala chat · history · audience |
 
 ### External services
@@ -511,7 +521,8 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | Search | SQLite **FTS5** + numpy cosine over stored embeddings | **[PROPOSED]** brute-force vectors are fine per book. pgvector later |
 | Jobs | in-process worker thread, state in DB | **[PROPOSED]** Redis/queue + dead-letter ([PDF]) when running >1 instance |
 | Files | local `data/` via `app/storage.py` | **[PROPOSED]** S3 ([PDF]) behind the same interface |
-| Video | **FFmpeg** + **Pillow** (raqm/HarfBuzz for Arabic shaping) | [PDF] "FFmpeg-based composition workers" |
+| Video | **FFmpeg** + **Pillow** frames; Arabic shaped word by word with **arabic-reshaper** + **python-bidi** | [PDF] "FFmpeg-based composition workers". Pillow's Windows wheels have no libraqm/FriBiDi; per-word shaping is exact because Arabic never joins across spaces (§Q.2) |
+| Speech | **AWS Polly** (neural, word speech marks) · **Piper** (offline fallback, word timings from phoneme alignments, `onnx`) | Q4; Piper verified on the dev machine, Polly stub-tested |
 | Frontend | **React 19 + TypeScript + Vite 8** | [PDF] proposes Next.js/React. **[PROPOSED]** Vite: the app is a client-rendered SPA with no SSR/SEO need. Next.js remains an option if marketing pages are added |
 | Styling | plain CSS with design tokens | **[PROPOSED]** instead of Tailwind ([PDF]): fewer dependencies, and logical properties give RTL/LTR for free |
 | Tests | **pytest**, FastAPI TestClient · `tsc` + `vite build` · Playwright (Phase 8) | [PDF] release gate |
@@ -539,8 +550,8 @@ Target layout. Folders are created in the phase that needs them; there are no em
 │   │   ├── gateway/            # (P2) E01
 │   │   ├── documents/          # (P3) E03
 │   │   ├── learning/           # (P4) E04: cut.py (sections) · generate.py (activities + grounding) · steps.py · api.py
-│   │   ├── studio/             # (P6) E05
-│   │   └── tutor/              # (P7) E02
+│   │   ├── studio/             # (P6) E05: voice.py (TTS cache) · script.py (writer + verifier + scenes) · render.py (frames, FFmpeg, captions) · pipeline.py · api.py
+│   │   └── tutor/              # (P5) E02
 │   └── tests/
 ├── frontend/
 │   ├── package.json  vite.config.ts  tsconfig.json  index.html
@@ -564,7 +575,7 @@ Target layout. Folders are created in the phase that needs them; there are no em
 | Frontend | typecheck + production build. Component logic (quiz/game state) | `tsc`, `vite build` | P1+ |
 | End-to-end | upload → replay → reader → quiz → video, AR and EN, RTL snapshot | Playwright | P8 |
 | Performance | first-token latency p95, pages/minute, render seconds per video second | scripts + usage logs | P2, P8 |
-| Media | ffprobe duration/aspect assertions, SRT/VTT parse | pytest | P6 |
+| Media | ffprobe duration/aspect assertions, SRT/VTT parse | pytest | P6 ✓ |
 
 Run: `cd backend && .venv/Scripts/python -m pytest` (Windows) or `.venv/bin/python -m pytest`.
 
@@ -604,11 +615,17 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Replay ④–⑥ · [x] Reader spread + overlays + ✓ · [x] Side panel (Hala, stars, Read to me, sections) · [x] Pop-ups ×5 · [x] Original Hala avatar
   - [x] Browser-voice narration with word highlighting (labelled) · [x] Arabic spreads RTL · [x] Deep link to an activity
   - [x] 12 new tests + live acceptance · [x] Real-model E2E with screenshots
-  - Not done: "Talk to Teacher Hala" chat (Phase 5) · server voices with word timings and per-device caching (Phase 6) · automatic diacritisation of generated Arabic
+  - Not done: "Talk to Teacher Hala" chat (Phase 5) · server voices with word timings and per-device caching (done in Phase 6) · automatic diacritisation of generated Arabic
 - [x] **Phase 5 — AI Tutor ("Talk to Teacher Hala" / "Ask the book")** (validated 2026-12-28; awaiting review)
   - [x] Gateway streaming (SSE) + embeddings · [x] Chunk vectors in index step · [x] Hybrid retrieval · [x] Cited answers + refusal · [x] Audience setting
   - [x] Chat drawer (reader + book page) + shareable ask link · [x] Eval harness + report (hit@5 16/16, citations 16/16, refusals 24/24)
-- [ ] **Phase 6 — Grids AI Studio** · [ ] Word-timed TTS + cache · [ ] Lesson video · [ ] Book video · [ ] Two-voice dialogues · [ ] Replay ④–⑦
+- [x] **Phase 6 — Grids AI Studio** (validated 2026-12-29; awaiting review)
+  - [x] Gateway speech capability: Piper (offline, live-verified) + Polly (stub-tested) · [x] Word timings (measured; estimated + flagged when misaligned) · [x] Cache per text + device caching · [x] Usage: characters, seconds, cost
+  - [x] Lesson video: writer, verifier score, independent answer check, scenes, voice, FFmpeg MP4 + SRT/VTT · [x] 16:9 / 9:16 / 1:1 · [x] Scene-level retry · [x] Book overview video
+  - [x] Two-voice dialogues (Hala & Zaid) per unit and book, audience register, unsupported turns cut, weak turns flagged
+  - [x] Replay ①–⑦ · [x] Video page · [x] Dialogue page (waveform, transcript, subtitle bar) · [x] Server voice for all narration (reader, pop-ups, tutor)
+  - [x] 10 new tests + live Piper test + extended live acceptance · [x] Real-model runs with frames and browser screenshots
+  - Not done: Polly live verification (no AWS credentials) · natural Palestinian dialect (needs a stronger Arabic model) · cost estimate before generation (Phase 8)
 - [ ] **Phase 7 — Knowledge outputs** · [ ] Book home · [ ] Chapter explanations · [ ] Mind map · [ ] Practice bank + mastery · [ ] Review queue
 - [ ] **Phase 8 — Matn mode** · [ ] Output selection + cost estimate · [ ] Article citations · [ ] Inserted-page reader · [ ] Interactive explainers · [ ] Exports
 - [ ] **Phase 9 — Integration, testing, pilot readiness**
@@ -662,7 +679,7 @@ Audited **2026-12-28**, before any code was written.
 ## K. Setup, running and API usage
 
 ### Prerequisites
-Python ≥3.11, Node ≥20, FFmpeg on PATH (Phase 6), optionally Ollama for a local LLM.
+Python ≥3.11, Node ≥20, FFmpeg on PATH (Phase 6), optionally Ollama for a local LLM. Local voices: see §Q.7 (one download, ~250 MB).
 
 ### Backend
 ```bash
@@ -725,7 +742,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 | Q1 | The recordings contain **no spoken instructions**; scope was inferred from the demonstrated product. Is "rebuild the demonstrated engine (interactive book + lesson video + Hala tutor) on the E01 gateway" the intended scope? | Yes, as documented in §B and §D |
 | Q2 | ~~Demo textbook~~ **Resolved (2026-12-28):** use an original bilingual Grade 8 book | `backend/demo/science-and-life-part-1.pdf`, generated by `demo/make_demo_book.py` (§N.1) |
 | Q3 | Which **cloud credentials** will be available (AWS Bedrock/Polly, OpenAI, Gemini)? | Local Ollama for development. Cloud adapters are built and contract-tested with stubs |
-| Q4 | Hala's voice: is a specific voice required? | AWS Polly Arabic neural voice (supports word speech marks) |
+| Q4 | Hala's voice: is a specific voice required? | AWS Polly neural `Hala` (Arabic, female) with word speech marks; offline Piper voices until AWS credentials exist (§Q.1) |
 | Q5 | Is the engine replay a learner-facing showcase or an admin/teacher tool? | Teacher/admin view, reachable from the book card. The kids' reader is separate |
 | Q7 | ~~Recording 3 re-plan~~ **Resolved (2026-12-28):** re-plan adopted | One engine, two reader modes, per-document audience (§D Phases 5–9) |
 | Q6 | The grade picker before "Grade 8 · choose semester" is not shown | Grades 1–12 list, filtered to grades that have books |
@@ -733,7 +750,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
-- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8.
+- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8; Studio in §Q.8.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -1148,7 +1165,7 @@ Sub-heading context carries across pages (an exercise list that continues on the
 
 ### O.8 Limitations (Phase 4)
 
-- **Voice:** browser voices only. Quality and Arabic availability depend on the device (this dev machine has no Arabic voice). "Hala's voice recorded on first play and cached" (R1-15) needs server TTS with word timings (Phase 6).
+- **Voice:** browser voices only. Quality and Arabic availability depend on the device (this dev machine has no Arabic voice). "Hala's voice recorded on first play and cached" (R1-15) needs server TTS with word timings. **Done in Phase 6** (§Q.1): narration now uses Hala's server voice and falls back to device voices.
 - **"Talk to Teacher Hala"** (free chat) is not shown yet. It arrives with the tutor (Phase 5). "I didn't understand" already gives grounded re-explanations.
 - **Diacritics:** generated Arabic text is not automatically diacritised (R1-22). The book's own text keeps its diacritics. Automatic tashkeel risks errors for children, so it needs a dedicated model or review.
 - **Grounding is lexical** (word overlap), so a single wrong word can pass (the "algae" case). Such terms are recorded, and educator review is planned for Phase 7.
@@ -1239,6 +1256,115 @@ All tenant-scoped (another tenant gets 404). Input is limited to 1–1000 charac
 
 - Session memory is the last 6 turns. There are no long-session summaries yet.
 - Grounding is lexical, and citations are checked for existence, not entailment.
-- Answers stream as text. The UI reads them aloud with the browser voice until Phase 6.
+- Answers stream as text. Read-aloud uses Hala's server voice since Phase 6 (§Q.1).
 - Vector search is brute force per book (fine for a few thousand chunks; pgvector/ANN for large libraries).
 - The eval set has 24 items drafted by engineering and needs teacher review. The PDF's 50-scenario target is not yet met.
+
+---
+
+## Q. Grids AI Studio — implementation (Phase 6)
+
+**Implemented and validated (2026-12-29).** The engine makes narrated **lesson videos** (Recording 2), a **book overview video** and **two-voice audio dialogues** between Hala and Zaid (Recording 3). Everything is written from the book and checked against it before it is voiced. All narration in the app (reader, activity pop-ups, tutor answers) now uses Hala's server voice, with a time for every word.
+
+### Q.1 Voices (E01 capability `speech_generation`)
+
+| Model | When it is used | Word timings |
+|---|---|---|
+| `polly/neural` (AWS Polly) | First choice once AWS credentials exist. Arabic **Hala** (female) and **Zayd**, English Joanna and Matthew | Polly word speech marks. They give UTF-8 *byte* offsets, which are converted to characters (tested with Arabic). **Not verified live** (no credentials) |
+| `piper/local` (Piper, offline, CPU) | Fallback, verified. Hala EN `en_US-lessac`, Zaid EN `en_US-ryan`, Zaid AR `ar_JO-kareem`, Hala AR `ar_JO-clartts` with its pitch raised ×1.18 (there is no female Arabic Piper voice; the factor is a registry option) | **Measured** from the model's phoneme alignments: spaces separate words. When spoken and written words don't line up (digits such as "400" or "10x" are spoken as extra words), timings are spread by word length and flagged `marks_estimated` |
+
+- **Gateway:** `gateway.speak(text, lang, voice)` routes speech models by language and provider priority. It falls back on provider errors and meters **characters, audio seconds and cost** (`price_per_mchar`) in two new `usage_logs` columns. Voices are roles (`hala`, `zaid`); each model maps a role to one of its own voices.
+- **Cache ("recorded on first play", R1-15):** one file per (tenant, text, voice, language, model). The text itself is stored only as a hash. Audio is served from a signed URL with `Cache-Control: private, max-age=86400`, so the device keeps it too. A file made by a model that is no longer routable is not served.
+- **In the app (`speech.tsx`):** text is cut at sentence ends (pieces of up to 420 characters). Playback starts after the first piece (~1 s), and the next piece is fetched while the current one plays. When the server has no voice (HTTP 422), the device's voices are used as before. The UI shows "Hala's voice for this part is recorded the first time it plays" and a **local fallback voice** tag for Piper.
+
+### Q.2 The studio job
+
+```mermaid
+flowchart LR
+  W["write<br/>(prompt p6.1)"] --> V["verify<br/>score + answer check"] --> P["plan scenes"] --> S["voice<br/>per scene, cached"] --> R["render<br/>MP4 + SRT/VTT · or MP3"]
+```
+
+One job kind (`studio`) serves lesson videos, the book video and dialogues. Every step is idempotent and re-emits its events, so the replay always works and a failed job resumes where it stopped.
+
+| Step | Lesson / book video | Dialogue |
+|---|---|---|
+| **write** | Title, greeting, 3–5 key points (one sentence each), 2–4 lesson words, 1 question, a summary and a goodbye. The book video gets one key point per unit | 8–12 alternating turns: Zaid asks, Hala explains. The register follows the document **audience**: child/student → simple Modern Standard Arabic; general → **colloquial Levantine (Palestinian)**; professional → precise |
+| **verify** | Every key point and the summary are scored against the scope's pages; the mean is the **verifier score** (R2-05). Lines below 0.35 support are dropped and recorded. Lesson words must occur in the text. **Independent answer check:** the model answers each question from the book without seeing the claimed answer, and a disagreement drops the question. If fewer than 2 key points survive, the script is made of the book's own sentences | Hala's turns are scored. A turn with almost no support (<0.1) is cut together with the question before it, and a repeated question is cut with its answer. Turns at 0.1–0.25 are flagged for review in the transcript |
+| **plan** | Scenes as in Recording 2: **start**, **image from the book**, **word**, **question** (the right answer lights up when the narration reaches it), **end** ("What did we learn?"). For each key point, the image is the page that best supports it: its figure crop if it has one, otherwise the page. Provenance (page, section) is stored per scene | One scene per turn |
+| **voice** | One narration per scene. A failed scene is marked and the others continue | Hala's and Zaid's voices |
+| **render** | A Pillow frame for every spoken word (karaoke caption; Hala's mouth moves). The frames are timed by the word marks and encoded with the narration into one FFmpeg segment per scene (H.264/AAC, 25 fps), then the segments are joined. SRT/VTT cues are paged exactly like the burned-in captions. 16:9 (1280×720) by default; 9:16 (720×1280) and 1:1 (960×960) on request | Turns joined with 350 ms pauses → MP3, a 240-point waveform and per-turn start times |
+
+- **Scene-level retry (PDF-12):** `POST /v1/media/{id}/scenes/{n}/retry` re-voices (from the cache) and re-renders only that scene. The other segments are untouched; the test checks their file modification times. Asking for another aspect ratio renders only that ratio.
+- **Arabic in frames:** words are shaped one at a time (arabic-reshaper, python-bidi) and laid out right to left. Arabic letters never join across a space, so shaping word by word is exact, and no system text-layout library (libraqm/FriBiDi) is needed. Pillow's Windows wheels don't ship one.
+
+### Q.3 Live results (local qwen3:8b + Piper on the CPU; RTX 3050 6 GB)
+
+| Output | Made in | Length | Verifier | What happened |
+|---|---|---|---|---|
+| Lesson 1.1 "Microscopes" video, English | 39 s | 58.8 s | 78% | 8 scenes: 3 key points, 2 words, 1 question (answer check agreed) |
+| Lesson 3.1 "Air masses and fronts" video, Arabic | 55 s | 36.4 s | 66% | 1 key point and 1 word dropped as unsupported. The answer check **disagreed**, so the question was removed. Measured Arabic word timings |
+| Book overview video, English | 68 s | 56.3 s | 68% | 9 scenes: one key point per unit, 3 words, 1 checked question |
+| Unit 3 dialogue, Arabic, general audience | 77 s | 1 min 35 s | 55% | 16 turns, two voices; 1 turn flagged for review |
+| Narration, repeat play | 6 ms | — | — | served from the cache |
+
+**Caught while validating:**
+- The first live video marked "10x eyepiece × 40x objective" as **100x**. It was an answer-index slip, and word overlap passed it because "100x" appears in the book. This led to the independent answer check.
+- A dialogue line invented hurricanes (support 0.0). Such lines are now cut.
+- espeak writes "." inside Arabic words as a syllable break, which broke Arabic word timings. Fixed: only spaces separate words.
+
+### Q.4 API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /v1/tts` `{text, lang?, voice: hala\|zaid}` | Audio asset with word `marks`, `cached`, `model` and a signed `url`. Up to 5000 characters. 422 when no voice is configured for the language |
+| `GET /v1/audio/{id}?exp&sig` | Signed audio file, cacheable on the device |
+| `POST /v1/documents/{id}/media` `{kind: lesson_video\|book_video\|dialogue, scope_id?, lang?}` | Starts a studio job (202). Idempotent per (kind, scope, language): a ready or running item is returned as it is, and a failed one resumes. The language defaults to the scope's pages |
+| `GET /v1/documents/{id}/media` | This book's videos and dialogues |
+| `GET /v1/media/{id}` | Script, verifier report, scenes (narration, status, error, word marks, start time, provenance, audio link) and signed file links. Doubles as the **project JSON** (PDF-11) |
+| `POST /v1/media/{id}/scenes/{n}/retry` | Redo one scene (202). 409 while the item is being made |
+| `POST /v1/media/{id}/render` `{aspect: 16:9\|9:16\|1:1}` | Adds an aspect ratio (videos only) |
+| `GET /v1/media/{id}/files/{name}?exp&sig` | `video-16x9.mp4`, `video-9x16.mp4`, `video-1x1.mp4`, `captions.srt`, `captions.vtt`, `dialogue.mp3` (allow-list; supports range requests) |
+| `GET /v1/jobs/{id}` | Now reports the five studio steps for studio jobs. A book's own status still follows its ingest job |
+
+### Q.5 UI
+
+- **Book page, "Studio" card:** book overview video, book dialogue, a dialogue per unit and a video per lesson. Each item shows its language and status and opens its player, or its replay while it is being made.
+- **Replay** (`#/books/<id>/media/<mid>/replay`), the seven steps of Recording 2:
+  - ①–③ come from the book's own understanding: pages entered, identification, lessons.
+  - ④ **writes the lesson**: the source pages, "what the engine wrote" (numbered key points, lesson words, questions) and the **verifier score**.
+  - ⑤ **makes the voice**: "each sentence becomes audio, and each word has its time", *n of N*.
+  - ⑥ **makes the video**: the scene grid fills as scenes render.
+  - ⑦ **ready**: the video. Live while the job runs, replayed afterwards.
+- **Video page:** player with an optional captions track, 16:9 / 9:16 / 1:1 tabs (or "make a 9:16 version"), scene cards (tap to seek; a failed scene shows its error and **Redo this scene**), the script, and files (MP4 per aspect, SRT, VTT, project JSON).
+- **Dialogue page** (Recording 3): play/pause, a clickable waveform, a transcript with Hala's and Zaid's avatars, the current turn and word highlighted, a **floating subtitle bar** naming the speaker, flagged turns marked, MP3 and transcript downloads.
+- Verified in headless Edge against the live backend (English video page, Arabic RTL dialogue page, replay steps ④/⑥/⑦), and Edge decodes the MP4 (1280×720, 58.8 s).
+
+### Q.6 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_studio.py` | 10 | Piper word timings from alignments (Arabic "." syllable marks, sentence pauses, the estimated fallback); Polly byte → character offsets and error mapping; gateway speech fallback and metering (characters, seconds, cost); TTS cache per tenant, whitespace-normalised, signed links; verifier drops / answer check / dialogue cuts and flags; scene plan with answer reveal; **lesson video end to end** (scenes, provenance, MP4 probed with ffprobe at 1280×720 with audio, duration, VTT/SRT, replay events, steps, idempotent create, 9:16 render that reuses voices and leaves 16:9 segments untouched); **failed scene → retry re-renders only that scene**; colloquial Arabic two-voice dialogue (prompt register, alternating voices, turn timings, waveform, MP3); book video falling back to the book's own sentences; validation, tenant isolation, and a clear failure when no voice is configured |
+| `test_live_ollama.py` (opt-in) | +1, extended | real Piper voices have measured word timings (EN, AR, both roles); the live end-to-end test now also makes a lesson video and an Arabic dialogue |
+
+**Totals:** **181 passed, 6 skipped** (live, opt-in) in the default run.
+
+### Q.7 Setup
+
+```bash
+cd backend
+uv pip install -r requirements.txt --python .venv      # adds pillow, arabic-reshaper, python-bidi, piper-tts, onnx
+.venv/Scripts/python -m piper_tts.download_voices --download-dir ../data/voices \
+    en_US-lessac-medium en_US-ryan-medium ar_JO-clartts-medium ar_JO-kareem-medium   # ~250 MB, once
+```
+FFmpeg must be on PATH. Fonts: Arial (Windows) or DejaVu Sans (Linux) are found automatically; `STUDIO_FONT` overrides. AWS Polly turns on with the same AWS credentials as Bedrock (`pip install boto3`).
+
+### Q.8 Limitations (Phase 6)
+
+- **Hala's local Arabic voice is a pitch-raised male voice.** Piper has no female Arabic speaker. Hala's real female voice is Polly (`Hala`), which is built and tested with a stub but not verified live.
+- **Dialect:** qwen3:8b writes mostly Modern Standard Arabic with light colloquial touches ("هلا هلا", "اللي") when asked for Palestinian dialect. A stronger Arabic model is needed for natural colloquial dialogues.
+- **Grounding is still lexical.** Arabic clitics (ال، و، ب) lower overlap scores, so some correct lines get flagged. The answer check catches wrong answers, not wrong explanations.
+- **Word timings are estimated** when the text has digits or symbols that Piper speaks as extra words. They are flagged per asset.
+- **Cost estimate before generation** (PDF-11/17) moves to Phase 8 with output selection. Speech cost is already metered per request.
+- **Images:** scenes reuse the book's own figures and pages. External images (the recordings used Wikimedia Commons) are not sourced.
+- **Rendering runs in the single in-process worker.** About 4–7 s of rendering per minute of video, plus voice and writing time.
+- Generated scripts start as `unreviewed`. The educator review queue is Phase 7.

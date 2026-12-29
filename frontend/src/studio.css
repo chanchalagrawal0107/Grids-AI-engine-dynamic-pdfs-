@@ -1,0 +1,76 @@
+/* Phase 6 studio: lesson/book videos (Recording 2) and two-voice dialogues (Recording 3). */
+.btn.small { padding: 0.2rem 0.7rem; font-size: 0.85rem; box-shadow: none; }
+.badge.mst-ready { background: var(--game-bg); }
+.badge.mst-running, .badge.mst-queued { background: var(--listen-bg); }
+.badge.mst-failed { background: var(--red); color: #fff; }
+a.badge { text-decoration: none; }
+
+.studio h2 { margin: 0; }
+.studio-item { display: inline-flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.studio-units { list-style: none; padding: 0; margin: 0.8rem 0 0; display: grid; gap: 0.6rem; }
+.studio-units > li { border-top: 1px solid var(--line); padding-top: 0.6rem; }
+.studio-units ul { list-style: none; padding-inline-start: 1rem; margin: 0.3rem 0 0; display: grid; gap: 0.3rem; }
+
+.media-page { display: grid; gap: 1rem; }
+.media-head { display: flex; gap: 1rem; align-items: flex-start; flex-wrap: wrap; }
+.media-head h1 { margin: 0; font-size: 1.5rem; }
+.score { font-weight: 600; color: var(--green); margin: 0.3rem 0; }
+.score.big { font-size: 1.15rem; border: 2px solid var(--green); border-radius: var(--radius); padding: 0.4rem 0.8rem; background: var(--game-bg); }
+.aspect-tabs { margin-bottom: 0.8rem; }
+.player { display: block; width: 100%; max-height: 70vh; background: #000; border-radius: 12px; border: 2px solid var(--ink); }
+.player.a-9x16 { width: auto; max-width: 100%; height: 70vh; margin-inline: auto; }
+.player.a-1x1 { width: auto; max-width: 100%; height: 64vh; margin-inline: auto; }
+
+.scene-grid { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 0.7rem; }
+.scene-card { border: 2px solid var(--line); border-radius: 14px; background: var(--surface); padding: 0.5rem; animation: pop 0.25s ease-out; }
+.scene-card p { margin: 0.3rem 0 0; font-size: 0.85rem; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.scene-card.st-ready { border-color: var(--green); }
+.scene-card.st-failed { border-color: var(--red); background: var(--video-bg); }
+.scene-card.sc-start .kind-badge { background: var(--video-bg); }
+.scene-card.sc-image .kind-badge { background: var(--video-bg); }
+.scene-card.sc-word .kind-badge { background: var(--listen-bg); }
+.scene-card.sc-question .kind-badge { background: var(--quiz-bg); }
+.scene-card.sc-end .kind-badge { background: var(--game-bg); }
+.scene-seek { all: unset; cursor: pointer; display: block; width: 100%; }
+.scene-seek:focus-visible { outline: 3px solid var(--yellow); border-radius: 8px; }
+@keyframes pop { from { transform: scale(0.96); opacity: 0; } }
+
+.script-view h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+.key-points { margin: 0; padding-inline-start: 1.4rem; display: grid; gap: 0.3rem; }
+.script-view .chip { cursor: default; }
+
+.dialogue-player .row { flex-wrap: nowrap; }
+.waveform { flex: 1; height: 56px; cursor: pointer; }
+[dir="rtl"] .waveform { transform: scaleX(-1); }
+.waveform rect { fill: var(--line); }
+.waveform rect.played { fill: var(--red); }
+.waveform:focus-visible { outline: 3px solid var(--yellow); }
+.turns { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; gap: 0.5rem; }
+.turn { display: flex; gap: 0.7rem; align-items: flex-start; padding: 0.5rem 0.7rem; border-radius: 14px; border: 2px solid transparent; cursor: pointer; }
+.turn p { margin: 0.1rem 0 0; }
+.turn.sp-hala { background: var(--video-bg); }
+.turn.sp-zaid { background: var(--listen-bg); }
+.turn.on { border-color: var(--ink); }
+.turns.compact .turn { padding: 0.3rem 0.6rem; cursor: default; display: block; font-size: 0.9rem; }
+.zaid-avatar { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--navy); color: #fff; font-weight: 700;
+  border: 3px solid var(--ink); }
+.zaid-avatar.on { animation: talk 0.3s infinite alternate; }
+@keyframes talk { to { transform: scale(1.06); } }
+.subtitle-bar { position: fixed; inset-inline: 1rem; bottom: 1rem; z-index: 20; display: flex; gap: 0.6rem; align-items: center; background: var(--ink); color: var(--bg);
+  border-radius: var(--radius); padding: 0.5rem 1rem; box-shadow: var(--shadow); }
+.subtitle-bar p { margin: 0; font-size: 1.1rem; }
+.subtitle-bar .word-on { color: var(--ink); }
+
+.voice-stage { text-align: center; margin: auto; max-width: 760px; }
+.bars { display: flex; gap: 3px; height: 90px; align-items: center; justify-content: center; margin: 1rem 0; }
+.bars span { width: 6px; background: var(--red); border-radius: 3px; animation: talk 0.4s infinite alternate; }
+.bars span:nth-child(odd) { animation-delay: 0.15s; }
+.voice-line { font-size: 1.25rem; }
+.source-pages { flex-direction: column; max-width: 140px; }
+.source-pages img { width: 120px; }
+.ready-stage { display: grid; gap: 1rem; }
+.voice-notes { display: inline-flex; gap: 0.5rem; align-items: center; }
+@media (prefers-reduced-motion: reduce) { .bars span, .zaid-avatar.on, .scene-card { animation: none; } }
+.player.a-16x9 { aspect-ratio: 16 / 9; }
+.player.a-9x16 { aspect-ratio: 9 / 16; }
+.player.a-1x1 { aspect-ratio: 1; }

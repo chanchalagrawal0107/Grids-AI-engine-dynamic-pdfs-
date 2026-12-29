@@ -142,7 +142,7 @@ def put_progress(document_id: str, body: ProgressIn, tenant=Depends(current_tena
 def process(document_id: str, request: Request, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
     """Run the pipeline again: finished steps are skipped, missing ones (e.g. activities) are built."""
     _doc(conn, document_id, tenant["id"])
-    if conn.execute("SELECT 1 FROM jobs WHERE document_id = ? AND status IN ('queued', 'running')", (document_id,)).fetchone():
+    if conn.execute("SELECT 1 FROM jobs WHERE document_id = ? AND kind = 'ingest_document' AND status IN ('queued', 'running')", (document_id,)).fetchone():
         raise HTTPException(409, "Document is already being processed")
     jobs = request.app.state.jobs
     with conn:

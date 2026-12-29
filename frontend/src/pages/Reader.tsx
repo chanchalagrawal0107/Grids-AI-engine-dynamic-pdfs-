@@ -4,7 +4,7 @@ import SectionModal, { KIND_ICON } from "../components/Activities";
 import Hala from "../components/Hala";
 import TutorChat from "../components/TutorChat";
 import { useI18n, type MsgKey } from "../i18n";
-import { Karaoke, useSpeech } from "../speech";
+import { Karaoke, useSpeech, VoiceNotes } from "../speech";
 
 // Recording 1: the interactive book for children.
 export default function Reader({ docId, startPage, openSection, ask }: { docId: string; startPage?: number; openSection?: string; ask?: string }) {
@@ -165,7 +165,7 @@ export default function Reader({ docId, startPage, openSection, ask }: { docId: 
           <p>
             <Karaoke text={sentence.text} charIndex={speech.state.charIndex - sentence.start} />
           </p>
-          {speech.state.voiceMissing && <span className="muted small">{t("noVoice")}</span>}
+          <VoiceNotes speech={speech} t={t} />
         </div>
       )}
 

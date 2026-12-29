@@ -41,6 +41,7 @@ class ModelSpec(BaseModel):
     options: dict[str, Any] = {}
     price_input_per_mtok: float | None = None
     price_output_per_mtok: float | None = None
+    price_per_mchar: float | None = None  # speech models are priced per million characters
     price_effective: str | None = None
     notes: str = ""
 
@@ -49,6 +50,9 @@ class ModelSpec(BaseModel):
         if None in (input_tokens, output_tokens, self.price_input_per_mtok, self.price_output_per_mtok):
             return None
         return round((input_tokens * self.price_input_per_mtok + output_tokens * self.price_output_per_mtok) / 1_000_000, 8)
+
+    def char_cost(self, characters: int) -> float | None:
+        return None if self.price_per_mchar is None else round(characters * self.price_per_mchar / 1_000_000, 8)
 
 
 class Registry(BaseModel):

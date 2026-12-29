@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { deleteDocument, getDocument, listSections, processDocument, searchDocument, type DocDetail, type SearchHit, type Section } from "../api";
 import { KIND_ICON } from "../components/Activities";
 import LessonBoard from "../components/LessonBoard";
+import StudioPanel from "../components/StudioPanel";
 import TutorChat from "../components/TutorChat";
 import { useSpeech } from "../speech";
 import { useI18n, type MsgKey } from "../i18n";
@@ -78,6 +79,7 @@ export default function Book({ docId }: { docId: string }) {
 
       {doc.outline_meta.source === "heuristic" && <p className="muted small">{t("outlineHeuristic")}</p>}
       <LessonBoard units={doc.outline} pages={doc.pages} />
+      {doc.outline.length > 0 && <StudioPanel doc={doc} />}
 
       <form
         className="card search"

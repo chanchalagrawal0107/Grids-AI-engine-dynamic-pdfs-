@@ -9,15 +9,15 @@ class Capability(StrEnum):
     chat = "chat"
     reasoning = "reasoning"
     json = "json"
-    # Declared so the registry/router can describe them; no adapter implements them yet.
     embeddings = "embeddings"
+    speech_generation = "speech_generation"  # TTS with word timings
+    # Declared so the registry/router can describe them; no adapter implements them yet.
     rerank = "rerank"
     image_generation = "image_generation"
-    speech_generation = "speech_generation"
     audio_transcription = "audio_transcription"
 
 
-IMPLEMENTED_CAPABILITIES = {Capability.chat, Capability.reasoning, Capability.json, Capability.embeddings}
+IMPLEMENTED_CAPABILITIES = {Capability.chat, Capability.reasoning, Capability.json, Capability.embeddings, Capability.speech_generation}
 
 
 class Task(StrEnum):

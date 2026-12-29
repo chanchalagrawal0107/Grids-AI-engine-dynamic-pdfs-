@@ -15,6 +15,7 @@ from app.gateway.service import Gateway
 pytestmark = pytest.mark.skipif(os.environ.get("LIVE_OLLAMA") != "1", reason="set LIVE_OLLAMA=1 to run against local Ollama")
 
 POLICY = TenantPolicy("live", providers={"ollama"})
+VOICES = __import__("pathlib").Path(__file__).resolve().parents[2] / "data" / "voices"  # python -m piper_tts.download_voices --download-dir data/voices ...
 
 
 @pytest.fixture(scope="module")
@@ -73,6 +74,7 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     from app.config import Settings
     from app.main import create_app
 
+    os.environ.setdefault("PIPER_VOICES_DIR", str(VOICES))
     s = Settings()
     s.data_dir, s.db_path = tmp_path, tmp_path / "g.db"
     app = create_app(s)
@@ -106,3 +108,25 @@ def test_ingest_demo_book_end_to_end(tmp_path):
     ar = ask("ما الأداة التي تقيس سرعة الرياح؟")
     assert 17 in [x["page"] for x in ar["citations"]] and re.search(r"[\u0600-\u06FF]", ar["content"])
     assert ask("Who painted the Mona Lisa?")["meta"]["refused"]
+    # Phase 6: a narrated lesson video (Piper voice, answer-checked question) and an Arabic two-voice dialogue
+    lesson, unit = d["outline"][0]["lessons"][0]["id"], d["outline"][2]["id"]
+    vid = c.post(f"/v1/documents/{doc['id']}/media", json={"kind": "lesson_video", "scope_id": lesson}, headers=h).json()["id"]
+    dia = c.post(f"/v1/documents/{doc['id']}/media", json={"kind": "dialogue", "scope_id": unit}, headers=h).json()["id"]
+    app.state.jobs.drain(1800)
+    v = c.get(f"/v1/media/{vid}", headers=h).json()
+    assert v["status"] == "ready" and v["lang"] == "en" and 30_000 <= v["duration_ms"] <= 75_000 and v["score"] >= 50 and "16:9" in v["files"]
+    assert c.get(v["files"]["16:9"]).headers["content-type"] == "video/mp4" and v["scenes"][0]["kind"] == "start"
+    a = c.get(f"/v1/media/{dia}", headers=h).json()
+    assert a["status"] == "ready" and a["lang"] == "ar" and {s["speaker"] for s in a["scenes"]} == {"hala", "zaid"} and "audio" in a["files"]
+
+
+@pytest.mark.skipif(not VOICES.is_dir(), reason="no Piper voices in data/voices")
+def test_piper_voices_have_measured_word_timings():
+    from app.gateway.providers.piper import PiperProvider
+
+    opts, p = Registry.load().get("piper/local").options, PiperProvider(VOICES)
+    for voice, lang, text in [("hala", "en", "Hello my friends! The eyepiece is the lens you look through."),
+                              ("hala", "ar", "الكتلة الهوائية هي جسم ضخم من الهواء متشابه في درجة الحرارة والرطوبة."), ("zaid", "ar", "طيب يا هالة، شو يعني كتلة هوائية؟")]:
+        r = p.speak("piper", text, lang, voice, opts, 60)
+        assert not r.marks_estimated and len(r.marks) == len(text.split()) and r.audio[:4] == b"RIFF", (voice, lang)
+        assert all(a["end_ms"] <= b["start_ms"] for a, b in zip(r.marks, r.marks[1:]))

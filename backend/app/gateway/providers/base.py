@@ -27,6 +27,15 @@ class ProviderReply:
 
 
 @dataclass
+class SpeechReply:
+    audio: bytes
+    format: str  # "wav" | "mp3"
+    duration_ms: int | None  # None = unknown; the caller probes the file
+    marks: list[dict]  # one per spoken word: {start_ms, end_ms (None = until the audio ends), char_start, char_end} in the input text
+    marks_estimated: bool = False  # True when timings are spread by word length instead of measured
+
+
+@dataclass
 class ProviderHealth:
     ok: bool
     detail: str
