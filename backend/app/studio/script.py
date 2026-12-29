@@ -80,7 +80,7 @@ def material(pages: list, limit: int = MATERIAL_CHARS) -> str:
     full = "\n\n".join(f"[page {p['label']}]\n{for_llm(p['text'])}" for p in pages if p["text"].strip())
     if len(full) <= limit:
         return full
-    return "\n".join(f"[page {p['label']}] {p['summary']}" for p in pages if p["summary"])[:limit]
+    return "\n".join(f"[page {p['label']}] {for_llm(p['summary'])}" for p in pages if p["summary"])[:limit]
 
 
 def _book(text: str) -> str:

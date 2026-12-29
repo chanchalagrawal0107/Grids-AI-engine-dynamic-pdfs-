@@ -3,7 +3,7 @@
   --bg: #fbf6ea;
   --surface: #fffdf7;
   --ink: #1e1a16;
-  --ink-muted: #6b6259;
+  --ink-muted: #5a524a;  /* ≥4.5:1 on every tile background (axe, Phase 9) */
   --line: #e7dfcf;
   --red: #9b2c2c;
   --green: #3e6b4f;
@@ -14,8 +14,8 @@
   --dialogue-bg: #e6dcf5; --dialogue: #6b4fa0;
   --video-bg: #f9d3cd;    --video: #a63d33;
   --listen-bg: #d3e3f4;   --listen: #2f5a88;
-  --game-bg: #d2ecd7;     --game: #3b7a4b;
-  --quiz-bg: #fbe5a6;     --quiz: #a8740f;
+  --game-bg: #d2ecd7;     --game: #2d6a3c;
+  --quiz-bg: #fbe5a6;     --quiz: #855a05;
 
   --radius: 18px;
   --shadow: 0 4px 0 var(--ink);
@@ -52,3 +52,8 @@ button, input { font: inherit; color: inherit; }
 }
 .btn:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
 .btn:focus-visible, input:focus-visible { outline: 3px solid var(--yellow); outline-offset: 2px; }
+
+/* Respect "reduce motion" everywhere (WCAG 2.3.3): animations and transitions finish instantly. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition: none !important; }
+}

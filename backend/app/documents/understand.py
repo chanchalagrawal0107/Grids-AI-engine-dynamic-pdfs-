@@ -88,7 +88,7 @@ def page_summary_messages(page_text: str, label: str, lang: str | None) -> list[
 
 
 def identify_messages(front_text: str, pdf_meta: dict) -> list[dict]:
-    meta = {k: v for k, v in pdf_meta.items() if k in ("title", "subject", "keywords") and v}
+    meta = {k: for_llm(str(v))[:200] for k, v in pdf_meta.items() if k in ("title", "subject", "keywords") and v}  # metadata is untrusted text too
     return [
         {"role": "system", "content": SYSTEM},
         {"role": "user", "content": (

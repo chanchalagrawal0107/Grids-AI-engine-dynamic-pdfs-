@@ -13,6 +13,24 @@ def record(conn: sqlite3.Connection, rows: list[dict[str, Any]]) -> None:
         )
 
 
+WARN_AT = 0.8  # share of a cap that triggers the warning
+
+
+def month_spend(conn: sqlite3.Connection, tenant_id: str) -> tuple[float, int]:
+    """(USD, tokens) spent this calendar month (UTC). Unpriced calls cost 0 here; the token count covers them."""
+    r = conn.execute("SELECT COALESCE(SUM(cost_usd), 0), COALESCE(SUM(COALESCE(input_tokens, 0) + COALESCE(output_tokens, 0)), 0) FROM usage_logs "
+                     "WHERE tenant_id = ? AND created_at >= strftime('%Y-%m-01', 'now')", (tenant_id,)).fetchone()
+    return float(r[0]), int(r[1])
+
+
+def budget(conn: sqlite3.Connection, policy) -> dict:
+    usd, tokens = month_spend(conn, policy.tenant_id)
+    def cap(limit, used):
+        return None if limit is None else {"limit": limit, "used": round(used, 6), "ratio": round(used / limit, 3) if limit else 1.0,
+                                           "warning": used >= WARN_AT * limit, "exceeded": used >= limit}
+    return {"usd": cap(policy.budget_usd, usd), "tokens": cap(policy.token_quota, tokens)}
+
+
 def summary(conn: sqlite3.Connection, tenant_id: str, since: str | None = None, limit: int = 50) -> dict[str, Any]:
     where, args = "tenant_id = ?", [tenant_id]
     if since:

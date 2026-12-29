@@ -37,7 +37,7 @@ a.btn.primary { color: #fff; }
 .tone-red { --tone: #9b2c2c; --tone-bg: #f9d3cd; }
 .tone-green { --tone: #3e6b4f; --tone-bg: #d2ecd7; }
 .tone-blue { --tone: #2f5a88; --tone-bg: #d3e3f4; }
-.tone-gold { --tone: #a8740f; --tone-bg: #fbe5a6; }
+.tone-gold { --tone: #855a05; --tone-bg: #fbe5a6; }
 .tone-purple { --tone: #6b4fa0; --tone-bg: #e6dcf5; }
 .tone-navy { --tone: #2a4a6b; --tone-bg: #d3e3f4; }
 .semester { background: var(--tone); }

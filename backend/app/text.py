@@ -61,9 +61,13 @@ def article_heading(text: str) -> tuple[int, str, str] | None:
     return None
 
 
+# The tags that fence book text in prompts. Text from a document can't close the fence early (prompt injection, PDF-14).
+_FENCE = re.compile(r"<\s*/?\s*(?:book|sources|page|system|instructions?)\b[^>]*>", re.I)
+
+
 def for_llm(text: str) -> str:
-    """Model input form: diacritics removed (qwen3 misreads diacritised Arabic, README §M.3), whitespace collapsed."""
-    return re.sub(r"[ \t]+", " ", strip_tashkeel(text)).strip()
+    """Model input form: fence tags removed, diacritics removed (qwen3 misreads diacritised Arabic, README §M.3), whitespace collapsed."""
+    return re.sub(r"[ \t]+", " ", strip_tashkeel(_FENCE.sub(" ", text))).strip()
 
 
 def search_norm(text: str) -> str:

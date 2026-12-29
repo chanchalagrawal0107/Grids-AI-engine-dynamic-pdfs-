@@ -21,11 +21,14 @@ def create_tenant(conn: sqlite3.Connection, name: str) -> tuple[str, str]:
     return tenant_id, key
 
 
+TENANT_COLUMNS = "id, name, ai_allow_override, ai_providers, monthly_budget_usd, monthly_token_quota"
+
+
 def current_tenant(request: Request, conn: sqlite3.Connection = Depends(get_db)) -> sqlite3.Row:
     scheme, _, key = request.headers.get("authorization", "").partition(" ")
     if scheme.lower() != "bearer" or not key:
         raise HTTPException(401, "Missing bearer API key", headers={"WWW-Authenticate": "Bearer"})
-    row = conn.execute("SELECT id, name, ai_allow_override, ai_providers FROM tenants WHERE api_key_hash = ?", (hash_key(key.strip()),)).fetchone()
+    row = conn.execute(f"SELECT {TENANT_COLUMNS} FROM tenants WHERE api_key_hash = ?", (hash_key(key.strip()),)).fetchone()
     if row is None:
         raise HTTPException(401, "Invalid API key", headers={"WWW-Authenticate": "Bearer"})
     return row

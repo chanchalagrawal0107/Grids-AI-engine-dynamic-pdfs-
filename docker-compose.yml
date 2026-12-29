@@ -1,0 +1,23 @@
+# Pilot stack: the engine + a local Ollama. `docker compose up -d`, then pull the models once:
+#   docker compose exec ollama ollama pull qwen3:8b && docker compose exec ollama ollama pull qwen3-embedding:0.6b
+# Create a tenant: docker compose exec app python -m app.tenants create <name>
+services:
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      OLLAMA_BASE_URL: http://ollama:11434
+      CORS_ORIGINS: http://localhost:8000
+      # URL_SIGNING_SECRET, OPENAI_API_KEY, AWS_* ... : put secrets in an env file, never in this file
+    volumes: ["grids-data:/data"]
+    depends_on: [ollama]
+    restart: unless-stopped
+  ollama:
+    image: ollama/ollama
+    volumes: ["ollama:/root/.ollama"]
+    restart: unless-stopped
+    # NVIDIA GPU:
+    # deploy: { resources: { reservations: { devices: [ { driver: nvidia, count: 1, capabilities: [gpu] } ] } } }
+volumes:
+  grids-data: {}
+  ollama: {}

@@ -18,6 +18,8 @@ class TenantPolicy:
     tenant_id: str
     allow_override: bool = False
     providers: set[str] | None = None  # None = every provider
+    budget_usd: float | None = None  # monthly hard cap on priced spend
+    token_quota: int | None = None  # monthly hard cap on input + output tokens
 
 
 @dataclass

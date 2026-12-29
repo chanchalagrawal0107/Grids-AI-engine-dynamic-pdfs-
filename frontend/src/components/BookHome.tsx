@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { buildKnowledge, getKnowledge, type DocDetail, type Knowledge } from "../api";
 import { useDuration, useI18n, type MsgKey } from "../i18n";
 
-const TONES = [["#9b2c2c", "#f9d3cd"], ["#2f5a88", "#d3e3f4"], ["#3b7a4b", "#d2ecd7"], ["#a8740f", "#fbe5a6"], ["#6b4fa0", "#e6dcf5"]];
+const TONES = [["#9b2c2c", "#f9d3cd"], ["#2f5a88", "#d3e3f4"], ["#2d6a3c", "#d2ecd7"], ["#855a05", "#fbe5a6"], ["#6b4fa0", "#e6dcf5"]];
 
 /** A designed cover (colours and pattern derived from the title): no image model is involved. */
 export function Cover({ title, subtitle }: { title: string; subtitle?: string }) {

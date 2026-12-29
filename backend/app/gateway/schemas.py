@@ -113,6 +113,7 @@ class GenerateResponse(BaseModel):
 
 class ErrorCategory(StrEnum):
     invalid_request = "invalid_request"
+    budget_exceeded = "budget_exceeded"
     forbidden = "forbidden"
     model_not_found = "model_not_found"
     unsupported_capability = "unsupported_capability"
@@ -128,6 +129,7 @@ class ErrorCategory(StrEnum):
 HTTP_STATUS = {
     ErrorCategory.invalid_request: 400,
     ErrorCategory.forbidden: 403,
+    ErrorCategory.budget_exceeded: 402,
     ErrorCategory.model_not_found: 404,
     ErrorCategory.unsupported_capability: 422,
     ErrorCategory.rate_limited: 429,

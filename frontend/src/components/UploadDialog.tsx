@@ -42,7 +42,7 @@ export default function UploadDialog({ file, onClose }: { file: File; onClose: (
 
   return (
     <div className="modal-backdrop" role="dialog" aria-modal="true" aria-label={t("chooseOutputs")}>
-      <div className="modal upload-dialog">
+      <div className="card modal upload-dialog">
         <div className="row">
           <h2 className="grow" dir="auto">{file.name}</h2>
           <button className="round-btn" onClick={onClose} aria-label={t("back")}>×</button>

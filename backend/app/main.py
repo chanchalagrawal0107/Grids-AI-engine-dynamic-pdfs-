@@ -2,10 +2,12 @@ import logging
 import os
 import re
 import uuid
+from pathlib import Path
 
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from .auth import current_tenant
 from .config import VERSION, Settings
@@ -25,6 +27,7 @@ from .gateway.schemas import GatewayError
 from .gateway.service import Gateway
 from .jobs import JobRunner
 from .storage import Storage
+from .webhooks import notify, router as webhooks_router
 
 # No-op if the host already configured logging. Log lines carry ids/status/timings only, never payloads or keys.
 logging.basicConfig(level=os.environ.get("LOG_LEVEL", "INFO"), format="%(asctime)s %(levelname)s %(name)s %(message)s")
@@ -53,6 +56,7 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
     app.state.jobs.register("ingest_document", make_ingest_handler(app.state))
     app.state.jobs.register("studio", make_studio_handler(app.state))
     app.state.jobs.register("knowledge", make_knowledge_handler(app.state))
+    app.state.jobs.listeners.append(lambda job, status, error: notify(settings.db_path, job, status, error))
     app.state.jobs.start()
     app.include_router(gateway_router)
     app.include_router(documents_router)
@@ -60,6 +64,7 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
     app.include_router(tutor_router)
     app.include_router(studio_router)
     app.include_router(knowledge_router)
+    app.include_router(webhooks_router)
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origins,
@@ -98,6 +103,10 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
     @app.get("/v1/me")
     def me(tenant=Depends(current_tenant)):
         return {"tenant_id": tenant["id"], "name": tenant["name"]}
+
+    static = os.environ.get("STATIC_DIR")  # production: serve the built frontend from the same origin (Dockerfile)
+    if static and Path(static).is_dir():
+        app.mount("/", StaticFiles(directory=static, html=True), name="web")
 
     return app
 

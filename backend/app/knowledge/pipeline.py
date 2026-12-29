@@ -7,6 +7,7 @@ import uuid
 from collections import Counter
 
 from ..documents.pipeline import _fatal, _is_fatal
+from ..auth import TENANT_COLUMNS
 from ..gateway.api import policy_of
 from ..gateway.schemas import GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
@@ -45,7 +46,7 @@ def make_knowledge_handler(state):
         conn = ctx.conn()
         try:
             doc = conn.execute("SELECT * FROM documents WHERE id = ? AND tenant_id = ?", (ctx.document_id, ctx.tenant_id)).fetchone()
-            tenant = conn.execute("SELECT id, name, ai_allow_override, ai_providers FROM tenants WHERE id = ?", (ctx.tenant_id,)).fetchone()
+            tenant = conn.execute(f"SELECT {TENANT_COLUMNS} FROM tenants WHERE id = ?", (ctx.tenant_id,)).fetchone()
             if doc is None or tenant is None:
                 raise JobFailed("Document no longer exists")
             policy = policy_of(tenant)

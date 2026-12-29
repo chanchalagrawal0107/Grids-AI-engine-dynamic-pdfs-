@@ -197,10 +197,11 @@ def test_regenerate_and_explain(app, client, tenant, fake):  # noqa: F811
     doc_id, _ = ingest(app, client, h)
     secs = client.get(f"/v1/documents/{doc_id}/sections", headers=h).json()["sections"]
     video = next(s for s in secs if s["kind"] == "video")
-    others = {s["id"]: s for s in secs if s["id"] != video["id"]}
+    stable = lambda s: {k: v for k, v in s.items() if k != "crop_url"}  # noqa: E731  (signed links rotate with time)
+    others = {s["id"]: stable(s) for s in secs if s["id"] != video["id"]}
     r = client.post(f"/v1/documents/{doc_id}/sections/{video['id']}/regenerate", headers=h)
     assert r.status_code == 200 and r.json()["kind"] == "video" and r.json()["content"]["slides"]
-    after = {s["id"]: s for s in client.get(f"/v1/documents/{doc_id}/sections", headers=h).json()["sections"] if s["id"] != video["id"]}
+    after = {s["id"]: stable(s) for s in client.get(f"/v1/documents/{doc_id}/sections", headers=h).json()["sections"] if s["id"] != video["id"]}
     assert after == others  # only the one section changed
     listen = next(s for s in secs if s["kind"] == "listen" and s["page"] == 16)
     e = client.post(f"/v1/documents/{doc_id}/sections/{listen['id']}/explain", headers=h).json()

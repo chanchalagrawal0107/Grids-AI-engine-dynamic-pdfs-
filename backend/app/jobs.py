@@ -60,6 +60,7 @@ class JobRunner:
         self.handlers: dict[str, Callable[[JobContext], None]] = {}
         self._queue: queue.Queue[str] = queue.Queue()
         self._thread: threading.Thread | None = None
+        self.listeners: list[Callable[[dict, str, str | None], object]] = []  # called when a job ends (webhooks)
 
     def register(self, kind: str, handler: Callable[[JobContext], None]) -> None:
         self.handlers[kind] = handler
@@ -132,6 +133,11 @@ class JobRunner:
         with conn:
             conn.execute("UPDATE jobs SET status = ?, error = ?, finished_at = ? WHERE id = ?", (status, error, time.time(), job_id))
         conn.close()
+        for listener in self.listeners:
+            try:
+                listener(job, status, error)
+            except Exception:  # a notification problem never changes the job's outcome
+                log.exception("job listener failed for %s", job_id)
 
 
 def job_view(conn, job_id: str, tenant_id: str, steps: list[str]) -> dict | None:

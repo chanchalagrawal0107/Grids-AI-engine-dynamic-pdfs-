@@ -1,0 +1,228 @@
+{
+ "generated_at": "2026-12-29 13:32:56",
+ "documents": [
+  {
+   "document": "science-and-life-part-1.pdf",
+   "title": "Science and Life – Part 1",
+   "audience": "student",
+   "activities": {
+    "total": 55,
+    "by_generator": {
+     "rules": 34,
+     "llm": 20,
+     "fallback": 1
+    },
+    "fallback_rate": 0.048
+   },
+   "media": [
+    {
+     "kind": "book_video",
+     "lang": "en",
+     "verifier": 68,
+     "fallback": false,
+     "answer_check": {
+      "checked": 1,
+      "agreed": 1
+     },
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.11,
+     "duration_s": 56
+    },
+    {
+     "kind": "dialogue",
+     "lang": "ar",
+     "verifier": 55,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 1,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.19,
+     "duration_s": 95
+    },
+    {
+     "kind": "lesson_video",
+     "lang": "en",
+     "verifier": 78,
+     "fallback": false,
+     "answer_check": {
+      "checked": 1,
+      "agreed": 1
+     },
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.5,
+     "duration_s": 59
+    },
+    {
+     "kind": "lesson_video",
+     "lang": "ar",
+     "verifier": 66,
+     "fallback": false,
+     "answer_check": {
+      "checked": 1,
+      "agreed": 0
+     },
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.2,
+     "duration_s": 36
+    }
+   ],
+   "knowledge": {
+    "article_scores": [
+     80,
+     83,
+     78
+    ],
+    "fallbacks": 0,
+    "practice": {
+     "written": 0,
+     "supported": 0,
+     "agreed": 0
+    },
+    "explainers": {
+     "proposed": 0,
+     "kept": 0,
+     "rejected_by_reason": {}
+    }
+   },
+   "tutor": {
+    "answers": 0,
+    "refused": 0,
+    "grounded_mean": null,
+    "flagged_unsupported": 0
+   }
+  },
+  {
+   "document": "model-workplace-regulation.pdf",
+   "title": "Model Workplace Regulation",
+   "audience": "general",
+   "activities": {
+    "total": 0,
+    "by_generator": {},
+    "fallback_rate": 0.0
+   },
+   "media": [
+    {
+     "kind": "dialogue",
+     "lang": "en",
+     "verifier": 69,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.21,
+     "duration_s": 107
+    },
+    {
+     "kind": "dialogue",
+     "lang": "en",
+     "verifier": 52,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.25,
+     "duration_s": 69
+    },
+    {
+     "kind": "dialogue",
+     "lang": "en",
+     "verifier": 76,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 0,
+     "dropped_turns": 0,
+     "estimated_word_times": 0.21,
+     "duration_s": 70
+    },
+    {
+     "kind": "dialogue",
+     "lang": "en",
+     "verifier": 75,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 0,
+     "dropped_turns": 2,
+     "estimated_word_times": 0.33,
+     "duration_s": 64
+    },
+    {
+     "kind": "dialogue",
+     "lang": "ar",
+     "verifier": 65,
+     "fallback": false,
+     "answer_check": null,
+     "flagged_turns": 0,
+     "dropped_turns": 4,
+     "estimated_word_times": 0.0,
+     "duration_s": 87
+    }
+   ],
+   "knowledge": {
+    "article_scores": [
+     57,
+     66,
+     40,
+     54
+    ],
+    "fallbacks": 0,
+    "practice": {
+     "written": 24,
+     "supported": 21,
+     "agreed": 18
+    },
+    "explainers": {
+     "proposed": 8,
+     "kept": 4,
+     "rejected_by_reason": {
+      "bad expression": 2,
+      "numbers not in the cited text": 1,
+      "a number in the table is not in the cited text": 1
+     }
+    }
+   },
+   "tutor": {
+    "answers": 1,
+    "refused": 0,
+    "grounded_mean": 0.87,
+    "flagged_unsupported": 0
+   }
+  }
+ ],
+ "by_language": {
+  "en": {
+   "video_slide_grounding": {
+    "n": 6,
+    "mean": 0.688
+   },
+   "verifier": {
+    "n": 6,
+    "mean": 69.667
+   },
+   "article_score": {
+    "n": 5,
+    "mean": 65.2
+   },
+   "summary_score": {
+    "n": 2,
+    "mean": 42.0
+   }
+  },
+  "ar": {
+   "video_slide_grounding": {
+    "n": 1,
+    "mean": 0.57
+   },
+   "verifier": {
+    "n": 3,
+    "mean": 62.0
+   },
+   "article_score": {
+    "n": 2,
+    "mean": 66.0
+   }
+  }
+ }
+}

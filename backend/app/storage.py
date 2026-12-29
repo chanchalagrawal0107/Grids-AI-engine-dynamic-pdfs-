@@ -50,7 +50,8 @@ class Storage:
     # ------------------------------------------------------------------ signed image URLs (<img> cannot send auth headers)
 
     def sign(self, tenant_id: str, document_id: str, ttl_s: int = 6 * 3600) -> dict:
-        exp = int(time.time()) + ttl_s
+        # Expiry snapped to the next whole hour: the same link for up to an hour, so browsers can cache images and lists compare equal.
+        exp = (int(time.time()) + ttl_s) // 3600 * 3600 + 3600
         return {"exp": exp, "sig": self._mac(tenant_id, document_id, exp)}
 
     def verify(self, tenant_id: str, document_id: str, exp: int, sig: str) -> bool:

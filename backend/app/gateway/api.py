@@ -35,6 +35,8 @@ def policy_of(tenant: sqlite3.Row) -> TenantPolicy:
         tenant_id=tenant["id"],
         allow_override=bool(tenant["ai_allow_override"]),
         providers={p.strip() for p in providers.split(",") if p.strip()} if providers else None,
+        budget_usd=tenant["monthly_budget_usd"] if "monthly_budget_usd" in tenant.keys() else None,
+        token_quota=tenant["monthly_token_quota"] if "monthly_token_quota" in tenant.keys() else None,
     )
 
 
@@ -94,4 +96,5 @@ def get_usage(
     tenant=Depends(current_tenant),
     conn: sqlite3.Connection = Depends(get_db),
 ):
-    return {"tenant_id": tenant["id"], **usage.summary(conn, tenant["id"], since.replace("T", " ") if since else None, limit)}
+    return {"tenant_id": tenant["id"], **usage.summary(conn, tenant["id"], since.replace("T", " ") if since else None, limit),
+            "budget": usage.budget(conn, policy_of(tenant))}

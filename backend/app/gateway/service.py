@@ -87,6 +87,22 @@ class Gateway:
             elif error.category == C.model_not_found:
                 self._missing_until[spec.id] = now + MISSING_MODEL_TTL_S
 
+    # ------------------------------------------------------------------ budgets
+
+    def check_budget(self, policy: TenantPolicy) -> None:
+        """Hard monthly caps (PDF-03/17): refuse before any model is called."""
+        if policy.budget_usd is None and policy.token_quota is None:
+            return
+        conn = connect(self.db_path)
+        try:
+            usd, tokens = usage.month_spend(conn, policy.tenant_id)
+        finally:
+            conn.close()
+        if policy.budget_usd is not None and usd >= policy.budget_usd:
+            raise GatewayError(C.budget_exceeded, f"Monthly AI budget of ${policy.budget_usd:g} reached")
+        if policy.token_quota is not None and tokens >= policy.token_quota:
+            raise GatewayError(C.budget_exceeded, f"Monthly token quota of {policy.token_quota:,} reached")
+
     # ------------------------------------------------------------------ generation
 
     @staticmethod
@@ -155,6 +171,7 @@ class Gateway:
         attempts: list[Attempt] = []
 
         try:
+            self.check_budget(policy)
             candidates = route(req, self.registry, policy, self.live_state(), language, max_tokens)
         except GatewayError as e:
             self._record([{**base, "attempt": 0, "status": "error", "error_category": e.category.value, "duration_ms": 0}])
@@ -215,6 +232,7 @@ class Gateway:
         max_tokens = req.max_tokens or DEFAULT_MAX_TOKENS[req.task]
         base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": req.task.value, "language": language}
         try:
+            self.check_budget(policy)
             candidates = route(req, self.registry, policy, self.live_state(), language, max_tokens)
         except GatewayError as e:
             self._record([{**base, "attempt": 0, "status": "error", "error_category": e.category.value, "duration_ms": 0}])
@@ -278,6 +296,7 @@ class Gateway:
         allowed = lambda p: policy.providers is None or p in policy.providers  # noqa: E731
         wanted = pin or req.model
         try:
+            self.check_budget(policy)
             if req.model and not policy.allow_override and not pin:
                 raise GatewayError(C.forbidden, "This tenant is not allowed to override the model")
             if wanted:
@@ -348,6 +367,11 @@ class Gateway:
               candidates: list[ModelSpec] | None = None) -> tuple[SpeechReply, ModelSpec]:
         """Narration audio + word timings. `voice` is a role (hala | zaid); each model maps it to one of its voices."""
         base = {"tenant_id": policy.tenant_id, "request_id": request_id, "task": "tts", "language": language, "characters": len(text)}
+        try:
+            self.check_budget(policy)
+        except GatewayError as e:
+            self._record([{**base, "attempt": 0, "status": "error", "error_category": e.category.value, "duration_ms": 0}])
+            raise
         candidates = self.speech_candidates(language, policy) if candidates is None else candidates
         if not candidates:
             self._record([{**base, "attempt": 0, "status": "error", "error_category": C.unsupported_capability.value, "duration_ms": 0}])

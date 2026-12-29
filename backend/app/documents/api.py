@@ -1,6 +1,8 @@
 """/v1/documents and /v1/jobs — E03 Document Intelligence endpoints (tenant-scoped)."""
 import hashlib
 import json
+import os
+import re
 import sqlite3
 import uuid
 
@@ -18,6 +20,20 @@ from .exports import EXPORTS, build as build_export, slug
 from .pipeline import INGEST_STEPS, articles, search
 
 router = APIRouter(tags=["documents"])
+MAX_PAGE_PT = 14400  # the PDF format's own page-size limit (200 in)
+_ACTIVE = re.compile(rb"/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|SubmitForm|ImportData)\b")
+
+
+def active_content(pdf) -> str | None:
+    """The first kind of active content found in the PDF's objects, or None."""
+    for xref in range(1, pdf.xref_length()):
+        try:
+            m = _ACTIVE.search(pdf.xref_object(xref, compressed=True).encode("latin-1", "replace"))
+        except Exception:  # unreadable object: not active content by itself
+            continue
+        if m:
+            return m.group(1).decode()
+    return None
 AUDIENCES = ("child", "student", "general", "professional")
 
 
@@ -68,6 +84,11 @@ async def _read_pdf(request: Request, file: UploadFile) -> tuple[bytes, int, dic
         if not 1 <= pdf.page_count <= s.max_pages:
             raise HTTPException(422, f"PDF must have between 1 and {s.max_pages} pages")
         page_count, pdf_meta = pdf.page_count, {k: v for k, v in (pdf.metadata or {}).items() if v}
+        if any(max(p.rect.width, p.rect.height) > MAX_PAGE_PT for p in pdf):  # absurd page sizes make rendering explode
+            raise HTTPException(422, "A page of this PDF is too large")
+        active = active_content(pdf)
+        if active:  # quarantine policy (PDF-08): documents that can run code or carry files are not accepted
+            raise HTTPException(422, f"PDFs with active content are not accepted ({active})")
         text = "".join(page.get_text() for page in pdf)
     finally:
         pdf.close()
@@ -89,6 +110,9 @@ async def upload(request: Request, file: UploadFile, audience: str = Form("stude
     chosen = [o.strip() for o in outputs.split(",") if o.strip() and o.strip() != "none"]  # "none": understand the document only
     if audience not in AUDIENCES or any(o not in OUTPUTS for o in chosen):
         raise HTTPException(422, f"audience must be one of {AUDIENCES}; outputs must be among {OUTPUTS}")
+    active = conn.execute("SELECT COUNT(*) FROM documents WHERE tenant_id = ? AND status = 'processing'", (tenant["id"],)).fetchone()[0]
+    if active >= int(os.environ.get("MAX_ACTIVE_DOCUMENTS", "3")):  # one GPU, one worker: keep the queue fair between tenants
+        raise HTTPException(429, "Too many documents are being processed for this account; try again when one finishes")
     data, page_count, pdf_meta, _, _ = await _read_pdf(request, file)
 
     digest = hashlib.sha256(data).hexdigest()

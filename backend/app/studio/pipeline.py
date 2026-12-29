@@ -8,6 +8,7 @@ import json
 import uuid
 
 from ..documents.pipeline import _fatal, _is_fatal
+from ..auth import TENANT_COLUMNS
 from ..gateway.api import policy_of
 from ..gateway.schemas import GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
@@ -73,7 +74,7 @@ def make_studio_handler(state):
         media_id = None
         try:
             media = conn.execute("SELECT * FROM media WHERE job_id = ?", (ctx.id,)).fetchone()
-            tenant = conn.execute("SELECT id, name, ai_allow_override, ai_providers FROM tenants WHERE id = ?", (ctx.tenant_id,)).fetchone()
+            tenant = conn.execute(f"SELECT {TENANT_COLUMNS} FROM tenants WHERE id = ?", (ctx.tenant_id,)).fetchone()
             if media is None or tenant is None:
                 raise JobFailed("This video or dialogue no longer exists")
             media_id, policy = media["id"], policy_of(tenant)

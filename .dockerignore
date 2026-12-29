@@ -1,0 +1,9 @@
+.git
+data/
+**/.venv
+**/node_modules
+**/__pycache__
+frontend/dist
+.env
+Recording*.mp4
+Grids_AI_Engine_Master_Requirements_AR_EN.pdf
