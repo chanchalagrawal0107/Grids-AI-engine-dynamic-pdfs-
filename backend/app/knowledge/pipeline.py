@@ -133,10 +133,19 @@ def _explainers(ctx, conn, doc, unit, ask) -> None:
         arts = articles(conn, doc["id"], unit["start_page"], unit["end_page"])
         report = {"proposed": 0, "kept": 0, "rejected": []}
         try:
-            out, info = ask(X.explainer_messages(unit["title"], unit["pages"], unit["lang"], [a["label"] for a in arts]), X.ExplainersOut, 1800)
+            messages = X.explainer_messages(unit["title"], unit["pages"], unit["lang"], [a["label"] for a in arts])
+            out, info = ask(messages, X.ExplainersOut, 1800)
             rows = []
             for ex in out["explainers"]:
                 spec, why = X.verify(ex, arts, unit["pages"])
+                if spec is None and why.startswith("bad expression"):  # one repair round, then the same verification
+                    try:
+                        fixed, _ = ask(X.repair_messages(messages, ex, why), X.Explainer, 900)
+                        spec, why = X.verify(fixed, arts, unit["pages"])
+                        report["repaired"] = report.get("repaired", 0) + (spec is not None)
+                    except GatewayError as e:
+                        if _is_fatal(e):
+                            raise _fatal(e)
                 report["proposed"] += 1
                 if spec is None:
                     report["rejected"].append({"title": ex["title"], "reason": why})

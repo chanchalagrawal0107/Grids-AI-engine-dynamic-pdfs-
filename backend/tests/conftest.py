@@ -3,6 +3,7 @@ import tempfile
 
 # Must run before app.main is imported: its module-level app would otherwise create <repo>/data.
 os.environ["DATA_DIR"] = tempfile.mkdtemp(prefix="grids-test-")
+os.environ["GATEWAY_WARMUP"] = "0"  # the module-level app must not call a local model during tests
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402

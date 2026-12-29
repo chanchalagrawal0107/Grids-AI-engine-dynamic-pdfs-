@@ -16,6 +16,9 @@ class OllamaProvider:
         # 127.0.0.1 rather than localhost: avoids a measured ~2 s IPv6-first lookup penalty per request on Windows.
         self.base_url = (base_url or os.environ.get("OLLAMA_BASE_URL") or "http://127.0.0.1:11434").rstrip("/")
         self._client = httpx.Client(base_url=self.base_url, transport=transport)
+        # How long Ollama keeps a model in GPU memory after a request (its default, 5 min, made the first question after a pause
+        # wait ~16 s for a reload: README §T.4). Set "-1" to keep models loaded for good.
+        self.keep_alive = os.environ.get("OLLAMA_KEEP_ALIVE", "30m")
 
     def configured(self) -> tuple[bool, str]:
         return True, f"endpoint {self.base_url}"
@@ -36,7 +39,7 @@ class OllamaProvider:
             options["temperature"] = call.temperature
         if "num_ctx" in call.options:  # without it Ollama silently truncates long prompts to its default window
             options["num_ctx"] = call.options["num_ctx"]
-        body = {"model": call.model, "messages": [m.model_dump() for m in call.messages], "stream": False, "options": options}
+        body = {"model": call.model, "messages": [m.model_dump() for m in call.messages], "stream": False, "options": options, "keep_alive": self.keep_alive}
         if call.json_mode:
             body["format"] = call.json_schema or "json"
         if call.options.get("think"):  # only models that support the think flag; others reject it
@@ -61,7 +64,7 @@ class OllamaProvider:
 
     def embed(self, model: str, texts: list[str], timeout: float) -> tuple[list[list[float]], int | None]:
         try:
-            r = self._client.post("/api/embed", json={"model": model, "input": texts, "truncate": True}, timeout=timeout)
+            r = self._client.post("/api/embed", json={"model": model, "input": texts, "truncate": True, "keep_alive": self.keep_alive}, timeout=timeout)
         except httpx.TimeoutException:
             raise GatewayError(C.timeout, f"ollama: no embeddings within {timeout:.0f}s")
         except httpx.TransportError as e:
@@ -81,7 +84,7 @@ class OllamaProvider:
             options["temperature"] = call.temperature
         if "num_ctx" in call.options:
             options["num_ctx"] = call.options["num_ctx"]
-        body = {"model": call.model, "messages": [m.model_dump() for m in call.messages], "stream": True, "options": options}
+        body = {"model": call.model, "messages": [m.model_dump() for m in call.messages], "stream": True, "options": options, "keep_alive": self.keep_alive}
         if call.options.get("think"):
             body["think"] = call.reasoning
         text, last = [], {}

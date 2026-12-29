@@ -28,6 +28,10 @@ class MatnFake(KnowledgeFake):
 
     def generate(self, call, timeout):
         prompt = next(m.content for m in call.messages if m.role == "user")
+        if "That explainer was rejected" in call.messages[-1].content:  # the repair round: answer with a valid formula
+            self.knowledge_calls.append("repair")
+            fixed = json.loads(next(m.content for m in reversed(call.messages) if m.role == "assistant"))
+            return ProviderReply(json.dumps({**fixed, "formula": fixed["formula"].replace(" units", "")}), 100, 50)
         if "interactive explainers" not in prompt:
             return super().generate(call, timeout)
         self.knowledge_calls.append("explainers")
@@ -42,7 +46,8 @@ class MatnFake(KnowledgeFake):
             return ProviderReply(json.dumps({"explainers": []}), 100, 10)
         calc = {"kind": "calculator", "title": "Try it", "article": cited, "inputs": [{"name": "amount", "label": "Amount", "unit": "", "min": 0, "max": 1000, "default": 2}],
                 "formula": f"amount * {nums[0]:g}", "result_label": "Result", "result_unit": ""}
-        return ProviderReply(json.dumps({"explainers": [calc, {**calc, "title": "Invented", "formula": "amount * 987.5"}]}), 300, 100)
+        broken = {**calc, "title": "Needs repair", "formula": f"amount * {nums[0]:g} units"}  # invalid syntax, fixable
+        return ProviderReply(json.dumps({"explainers": [calc, {**calc, "title": "Invented", "formula": "amount * 987.5"}, broken]}), 300, 100)
 
 
 @pytest.fixture
@@ -199,11 +204,12 @@ def test_explainers_built_with_knowledge_reviewed_and_exported(app, client, tena
     doc = r.json()["document"]["id"]
     app.state.jobs.drain(120)
     xs = client.get(f"/v1/documents/{doc}/knowledge/explainers", headers=h).json()["explainers"]
-    assert xs and all(x["title"] == "Try it" and x["kind"] == "calculator" for x in xs)  # the invented number was rejected every time
+    assert xs and all(x["title"] in ("Try it", "Needs repair") and x["kind"] == "calculator" for x in xs)  # the invented number was rejected every time
+    assert {x["title"] for x in xs} == {"Try it", "Needs repair"} and "repair" in fake.knowledge_calls  # a syntax error is repaired once, then verified
     assert all(x["citation"]["article"] for x in xs)  # the regulation's explainers cite articles
     conn = connect(app.state.settings.db_path)
     reports = [json.loads(m[0])["explainers"] for m in conn.execute("SELECT meta FROM knowledge WHERE document_id = ? AND kind = 'article'", (doc,))]
-    assert all(rp["proposed"] in (0, 2) for rp in reports) and any("numbers not in the cited text" in j["reason"] for rp in reports for j in rp["rejected"])
+    assert all(rp["proposed"] in (0, 3) for rp in reports) and any(rp.get("repaired") for rp in reports) and any("numbers not in the cited text" in j["reason"] for rp in reports for j in rp["rejected"])
     calls = fake.knowledge_calls.count("explainers")
     client.post(f"/v1/documents/{doc}/knowledge", headers=h)
     app.state.jobs.drain(60)

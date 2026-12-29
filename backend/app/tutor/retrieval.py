@@ -11,7 +11,7 @@ from ..text import search_norm
 
 K_EACH = 10          # candidates taken from each retriever
 RRF_K = 60           # standard reciprocal-rank-fusion constant
-RELEVANT_COS = 0.42  # below this, nothing in the book is about the question (calibrated in evals/tutor_eval.py)
+RELEVANT_COS = 0.41  # below this, nothing in the book is about the question (calibrated on 50 scenarios, evals/tutor_eval.py: 49/50; thin margin)
 PAGE_BONUS = 1 / (RRF_K + 2)
 # Keyword ranks count less than vector ranks: a full weight let same-language keyword noise outrank the right passage
 # for cross-lingual questions (eval: Arabic question about an English page, hit@5 15/16 -> 16/16 at 0.6).

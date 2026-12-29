@@ -78,13 +78,18 @@ def fake_baseline() -> dict:
 
 def live_first_token() -> dict:
     os.environ["DATA_DIR"] = LIVE_DATA or "data"
+    os.environ["GATEWAY_WARMUP"] = "1"  # the fake-model part loaded the test helpers, which switch warm-up off
     from fastapi.testclient import TestClient
 
     from app.auth import current_tenant
     from app.db import connect
     from app.main import create_app
 
+    t = time.perf_counter()
     app = create_app()
+    if app.state.warmup:  # measure as a user would see it after the server has started and warmed up
+        app.state.warmup.join(900)
+    warm_s = round(time.perf_counter() - t, 1)
     conn = connect(app.state.settings.db_path)
     questions = {"science-and-life-part-1.pdf": ["What does the objective lens do?", "What is kinetic energy?", "ما الأداة التي تقيس سرعة الرياح؟",
                                                  "How do cells divide?", "Who painted the Mona Lisa?"],
@@ -107,7 +112,7 @@ def live_first_token() -> dict:
                         first = (time.perf_counter() - t) * 1000
             out.append({"document": filename, "question": q, "first_token_ms": round(first or 0), "total_ms": round((time.perf_counter() - t) * 1000)})
     ft = [o["first_token_ms"] for o in out]
-    return {"questions": out, "first_token_p50_ms": pct(ft, 50), "first_token_p95_ms": pct(ft, 95), "target_p95_ms": 3000}
+    return {"questions": out, "first_token_p50_ms": pct(ft, 50), "first_token_p95_ms": pct(ft, 95), "target_p95_ms": 3000, "startup_warm_up_s": warm_s}
 
 
 if __name__ == "__main__":
@@ -122,7 +127,7 @@ if __name__ == "__main__":
     if LIVE:
         lt = result["live_tutor"]
         md += ["", "## Tutor time to first token (real local qwen3:8b, RTX 3050)", "",
-               f"p50 **{lt['first_token_p50_ms']} ms** · p95 **{lt['first_token_p95_ms']} ms** (target p95 ≤ {lt['target_p95_ms']} ms)", "",
+               f"p50 **{lt['first_token_p50_ms']} ms** · p95 **{lt['first_token_p95_ms']} ms** (target p95 ≤ {lt['target_p95_ms']} ms) · server start + warm-up {lt['startup_warm_up_s']} s", "",
                "| Document | Question | First token ms | Total ms |", "|---|---|---|---|"] + [f"| {q['document']} | {q['question']} | {q['first_token_ms']} | {q['total_ms']} |" for q in lt["questions"]]
     out = HERE.parent / "reports" / f"perf-{time.strftime('%Y%m%d-%H%M%S')}"
     out.with_suffix(".json").write_text(json.dumps(result, ensure_ascii=False, indent=1), encoding="utf-8")

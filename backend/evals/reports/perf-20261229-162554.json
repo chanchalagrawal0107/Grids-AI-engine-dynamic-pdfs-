@@ -1,0 +1,152 @@
+{
+ "generated_at": "2026-12-29 16:24:53",
+ "fake_models": {
+  "ingest_with_activities_and_knowledge_s (fake models, 20 pages)": 4.0,
+  "endpoints": {
+   "GET /v1/documents/{id}": {
+    "n": 30,
+    "p50_ms": 6.3,
+    "p95_ms": 7.8,
+    "max_ms": 9.7
+   },
+   "GET /v1/documents/{id}/sections": {
+    "n": 30,
+    "p50_ms": 8.0,
+    "p95_ms": 9.8,
+    "max_ms": 9.8
+   },
+   "GET /v1/documents/{id}/search": {
+    "n": 30,
+    "p50_ms": 6.1,
+    "p95_ms": 7.0,
+    "max_ms": 7.5
+   },
+   "GET /v1/documents/{id}/knowledge": {
+    "n": 30,
+    "p50_ms": 7.2,
+    "p95_ms": 9.2,
+    "max_ms": 13.6
+   },
+   "GET .../knowledge/articles/{unit}": {
+    "n": 30,
+    "p50_ms": 5.8,
+    "p95_ms": 6.6,
+    "max_ms": 6.8
+   },
+   "GET .../knowledge/mindmap": {
+    "n": 30,
+    "p50_ms": 6.1,
+    "p95_ms": 7.3,
+    "max_ms": 8.5
+   },
+   "GET .../practice/round": {
+    "n": 30,
+    "p50_ms": 5.9,
+    "p95_ms": 7.8,
+    "max_ms": 7.9
+   },
+   "GET .../review": {
+    "n": 30,
+    "p50_ms": 7.5,
+    "p95_ms": 8.9,
+    "max_ms": 10.0
+   },
+   "POST /v1/tts (cache hit)": {
+    "n": 30,
+    "p50_ms": 6.0,
+    "p95_ms": 7.3,
+    "max_ms": 7.5
+   }
+  },
+  "exports": {
+   "document.md": {
+    "ms": 28,
+    "bytes": 13867
+   },
+   "document.json": {
+    "ms": 19,
+    "bytes": 95663
+   },
+   "annotated.pdf": {
+    "ms": 57,
+    "bytes": 323774
+   },
+   "images.zip": {
+    "ms": 977,
+    "bytes": 2318516
+   },
+   "site.zip": {
+    "ms": 78,
+    "bytes": 933549
+   }
+  }
+ },
+ "live_tutor": {
+  "questions": [
+   {
+    "document": "science-and-life-part-1.pdf",
+    "question": "What does the objective lens do?",
+    "first_token_ms": 1394,
+    "total_ms": 5968
+   },
+   {
+    "document": "science-and-life-part-1.pdf",
+    "question": "What is kinetic energy?",
+    "first_token_ms": 809,
+    "total_ms": 5373
+   },
+   {
+    "document": "science-and-life-part-1.pdf",
+    "question": "ما الأداة التي تقيس سرعة الرياح؟",
+    "first_token_ms": 1404,
+    "total_ms": 5560
+   },
+   {
+    "document": "science-and-life-part-1.pdf",
+    "question": "How do cells divide?",
+    "first_token_ms": 1424,
+    "total_ms": 8311
+   },
+   {
+    "document": "science-and-life-part-1.pdf",
+    "question": "Who painted the Mona Lisa?",
+    "first_token_ms": 53,
+    "total_ms": 56
+   },
+   {
+    "document": "model-workplace-regulation.pdf",
+    "question": "How much is overtime paid?",
+    "first_token_ms": 777,
+    "total_ms": 4768
+   },
+   {
+    "document": "model-workplace-regulation.pdf",
+    "question": "How long is annual leave after 5 years?",
+    "first_token_ms": 684,
+    "total_ms": 3161
+   },
+   {
+    "document": "model-workplace-regulation.pdf",
+    "question": "ما مهلة الإشعار؟",
+    "first_token_ms": 760,
+    "total_ms": 3286
+   },
+   {
+    "document": "model-workplace-regulation.pdf",
+    "question": "What is the weekly rest?",
+    "first_token_ms": 776,
+    "total_ms": 5346
+   },
+   {
+    "document": "model-workplace-regulation.pdf",
+    "question": "What is the capital of France?",
+    "first_token_ms": 50,
+    "total_ms": 54
+   }
+  ],
+  "first_token_p50_ms": 776,
+  "first_token_p95_ms": 1424,
+  "target_p95_ms": 3000,
+  "startup_warm_up_s": 10.9
+ }
+}

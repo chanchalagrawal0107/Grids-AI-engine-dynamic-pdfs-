@@ -410,6 +410,26 @@ class Gateway:
         except Exception:  # metering failure must not fail the user's request, but must be visible
             log.exception("failed to record usage for request %s", rows[0]["request_id"] if rows else "?")
 
+    def warm_up(self) -> dict:
+        """Load the default local chat and embedding models into memory before the first user waits for them.
+        Calls the providers directly (no tenant, so nothing is metered); failures are reported, never raised."""
+        done, live = {}, self.live_state()
+        local = lambda cap: next((m for m in self.registry.models if m.default and m.status == "available" and cap in m.capabilities  # noqa: E731
+                                  and m.provider == "ollama" and m.provider in live.configured), None)
+        chat, emb = local(Capability.chat), local(Capability.embeddings)
+        for spec, run in ((chat, lambda p, s: p.generate(ProviderCall(s.model, [Message(role="user", content="ok")], 0, 1, options=s.options), 600)),
+                          (emb, lambda p, s: p.embed(s.model, ["warm up"], 120))):
+            if spec is None:  # only local models have a load time to hide
+                continue
+            t = time.monotonic()
+            try:
+                run(self.providers[spec.provider], spec)
+                done[spec.id] = round(time.monotonic() - t, 1)
+            except Exception as e:
+                done[spec.id] = f"failed: {type(e).__name__}"
+        log.info("warm-up: %s", done)
+        return done
+
     # ------------------------------------------------------------------ introspection
 
     def provider_status(self) -> list[dict]:

@@ -1,6 +1,7 @@
 import logging
 import os
 import re
+import threading
 import uuid
 from pathlib import Path
 
@@ -47,10 +48,14 @@ def create_app(settings: Settings | None = None, gateway: Gateway | None = None)
 
     app = FastAPI(title="Grids AI Engine", version=VERSION)
     app.state.settings = settings
+    warm = gateway is None and os.environ.get("GATEWAY_WARMUP", "1") != "0"
     if gateway is None:
         registry = Registry.load()
         gateway = Gateway(registry, build_providers(list(registry.providers)), settings.db_path)
     app.state.gateway = gateway
+    app.state.warmup = threading.Thread(target=gateway.warm_up, name="grids-warmup", daemon=True) if warm else None
+    if app.state.warmup:  # first question after a restart should not wait for the model to load (README §T.4)
+        app.state.warmup.start()
     app.state.storage = Storage(settings.data_dir)
     app.state.jobs = JobRunner(settings.db_path)
     app.state.jobs.register("ingest_document", make_ingest_handler(app.state))

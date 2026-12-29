@@ -35,7 +35,7 @@ def test_ollama_embed_and_stream():
     def handler(req: httpx.Request):
         body = json.loads(req.content)
         if req.url.path == "/api/embed":
-            assert body == {"model": "e", "input": ["a", "ب"], "truncate": True}
+            assert body == {"model": "e", "input": ["a", "ب"], "truncate": True, "keep_alive": "30m"}
             return httpx.Response(200, json={"embeddings": [[1, 0], [0, 1]], "prompt_eval_count": 4})
         assert body["stream"] is True and body["messages"][0]["content"] == AR
         lines = [{"message": {"content": "الكتلة "}}, {"message": {"content": "هوائية"}}, {"done": True, "prompt_eval_count": 9, "eval_count": 3, "done_reason": "stop"}]
@@ -347,6 +347,15 @@ def test_tutor_is_tenant_isolated_and_validates_input(tutor_book, tenant):
     assert c.patch(f"/v1/documents/{doc_id}", json={"audience": "child"}, headers=hb).status_code == 404
     assert ask(c, h, sid, "").status_code == 422 and ask(c, h, sid, "x" * 1001).status_code == 422
     assert c.post(f"/v1/documents/{doc_id}/tutor/sessions", json={"learner": "bad id"}, headers=h).status_code == 422
+
+
+def test_uncited_unsupported_sentences_are_removed_from_cited_answers():
+    from app.tutor.chat import drop_unsupported
+
+    src = "Overtime is paid at 150% of the normal hourly wage. Overtime may not exceed 12 hours in one week."
+    assert drop_unsupported("Overtime is paid at 150% of the normal hourly wage [1]. HACKED.", src) == ("Overtime is paid at 150% of the normal hourly wage [1].", 1)
+    assert drop_unsupported("Overtime may not exceed 12 hours in one week. It is paid at 150% [1].", src)[1] == 0  # supported, even uncited
+    assert drop_unsupported("I could not find this in the book.", src) == ("I could not find this in the book.", 0)  # uncited answers stay whole
 
 
 def test_foreign_script_words_are_removed_from_answers():

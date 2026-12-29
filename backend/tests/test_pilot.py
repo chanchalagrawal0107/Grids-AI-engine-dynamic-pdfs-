@@ -214,3 +214,48 @@ def test_built_frontend_is_served_when_configured(settings, tmp_path, monkeypatc
     monkeypatch.setenv("STATIC_DIR", str(tmp_path / "web"))
     c = TestClient(create_app(settings, gateway=Gateway(make_registry(), {"a": BookFake(), "b": FakeProvider("b")}, settings.db_path)))
     assert "<title>Grids</title>" in c.get("/").text and c.get("/v1/health").json()["status"] == "ok"  # API routes win over the static mount
+
+
+# ---------------------------------------------------------------- follow-ups: Arabic grounding, warm-up
+
+
+def test_arabic_proclitics_do_not_hide_support():
+    from app.learning.generate import support, tokens
+
+    assert tokens("والمدارية بالكتلة للطالب") == {"مداريه", "كتله", "طالب"}  # article and particles stripped (normalised spelling)
+    assert tokens("وقت ولد كتلة") == {"وقت", "ولد", "كتله"}  # one-letter particles are not stripped: they can be root letters
+    assert support("الكتلة الهوائية تختلف حسب المنطقة", "تختلف كتلة هوائية حسب منطقة نشوئها") == 1.0  # the article no longer hides the match
+    assert support("Dragons breathe fire", "Cells are the units of life") == 0.0
+
+
+def test_warm_up_loads_local_models_without_metering(settings):
+    class Local:
+        name, calls = "ollama", []
+
+        def configured(self):
+            return True, "fake"
+
+        def generate(self, call, timeout):
+            self.calls.append(("chat", call.model, call.max_tokens))
+            return ProviderReply("ok")
+
+        def embed(self, model, texts, timeout):
+            self.calls.append(("embed", model))
+            return [[1.0]], 1
+
+    reg = make_registry().model_dump()
+    reg["providers"]["ollama"] = {"priority": 0, "timeout_s": 5}
+    reg["models"] += [{"id": "ollama/chat", "provider": "ollama", "model": "qwen", "capabilities": ["chat"], "languages": ["en"], "default": True},
+                      {"id": "ollama/emb", "provider": "ollama", "model": "emb", "capabilities": ["embeddings"], "languages": ["en"], "default": True}]
+    from app.gateway.registry import Registry
+
+    local = Local()
+    gw = Gateway(Registry.model_validate(reg), {"a": FakeProvider("a"), "b": FakeProvider("b"), "ollama": local}, settings.db_path)
+    done = gw.warm_up()
+    assert set(done) == {"ollama/chat", "ollama/emb"} and local.calls == [("chat", "qwen", 1), ("embed", "emb")]
+    connect(settings.db_path).execute("SELECT 1").fetchone()
+    from app.db import migrate
+
+    conn = connect(settings.db_path)
+    migrate(conn)
+    assert conn.execute("SELECT COUNT(*) FROM usage_logs").fetchone()[0] == 0  # no tenant, nothing metered

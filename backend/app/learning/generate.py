@@ -64,8 +64,18 @@ _STOP = set(search_norm(
 ).split())
 
 
+# Arabic attaches the article to the word, with or without a particle ("المدارية", "والمدارية", "بالمدارية" are "مدارية"). It is
+# stripped from claim and source alike, so a match never depends on it (measured: correct Arabic lines flagged, README §R.6).
+# Only article forms: a bare one-letter particle can't be told apart from a root letter ("كتلة" is not "ك" + "تلة").
+_PROCLITIC = re.compile(r"^(?:وال|فال|بال|كال|لل|ال)(?=[ء-ي]{3})")
+
+
+def _stem(t: str) -> str:
+    return _PROCLITIC.sub("", t, count=1) if "ء" <= t[0] <= "ي" else t
+
+
 def tokens(text: str) -> set[str]:
-    return {t for t in re.findall(r"\w+", search_norm(text)) if len(t) >= 3 and t not in _STOP}
+    return {_stem(t) for t in re.findall(r"\w+", search_norm(text)) if len(t) >= 3 and t not in _STOP}
 
 
 def support(claim: str, source: str) -> float:

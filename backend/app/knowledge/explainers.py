@@ -6,6 +6,7 @@ number must appear in the cited article's text (a factor such as 1.5 may appear 
 exist in the chapter, and decision flows must be acyclic with every path ending in an outcome. Anything else is dropped.
 """
 import ast
+import json
 import re
 from typing import Literal
 
@@ -78,6 +79,14 @@ def explainer_messages(title: str, pages: list, lang: str, article_labels: list[
                 "- decision: yes/no questions (nodes with id, question, yes and no = next node ids) ending in nodes with an outcome; start = first id.\n"
                 f"Give each a title and {cite_hint}. Every number you use must appear in the text. If the chapter has no rule or calculation, "
                 "return no explainers.\n" + _book(material(pages)))}]
+
+
+def repair_messages(messages: list[dict], ex: dict, why: str) -> list[dict]:
+    """One bounded repair round for an explainer whose formula or condition did not parse (measured live: 2 of 8 specs)."""
+    return messages + [{"role": "assistant", "content": json.dumps(ex, ensure_ascii=False)},
+                       {"role": "user", "content": (f"That explainer was rejected: {why}. Rewrite only what is wrong. Formulas and conditions may use only the "
+                                                    "input names, plain numbers, + - * /, min(), max(), parentheses, < <= > >= == != and the words and/or. "
+                                                    "No units, no % signs, no words other than input names. Return the corrected explainer.")}]
 
 
 # ----------------------------------------------------------------------------- expressions
