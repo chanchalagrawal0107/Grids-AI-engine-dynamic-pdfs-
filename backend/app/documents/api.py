@@ -24,16 +24,20 @@ MAX_PAGE_PT = 14400  # the PDF format's own page-size limit (200 in)
 _ACTIVE = re.compile(rb"/(JavaScript|JS|Launch|EmbeddedFile|RichMedia|SubmitForm|ImportData)\b")
 
 
-def active_content(pdf) -> str | None:
-    """The first kind of active content found in the PDF's objects, or None."""
+# Attachments and scripts are common in ordinary PDFs (PDF/A-3 archives, e-invoices, forms): they are removed on upload.
+# Actions that launch programs, submit or import data, or play rich media have no place in a book: such files are refused.
+STRIPPED, REFUSED = {"JavaScript", "JS", "EmbeddedFile"}, {"Launch", "RichMedia", "SubmitForm", "ImportData"}
+
+
+def active_content(pdf) -> set[str]:
+    """The kinds of active content found in the PDF's objects."""
+    found = set()
     for xref in range(1, pdf.xref_length()):
         try:
-            m = _ACTIVE.search(pdf.xref_object(xref, compressed=True).encode("latin-1", "replace"))
+            found |= {m.decode() for m in _ACTIVE.findall(pdf.xref_object(xref, compressed=True).encode("latin-1", "replace"))}
         except Exception:  # unreadable object: not active content by itself
             continue
-        if m:
-            return m.group(1).decode()
-    return None
+    return found
 AUDIENCES = ("child", "student", "general", "professional")
 
 
@@ -66,14 +70,15 @@ def _summary(conn, request: Request, d: sqlite3.Row) -> dict:
     }
 
 
-async def _read_pdf(request: Request, file: UploadFile) -> tuple[bytes, int, dict, int, str]:
-    """Validated upload: (bytes, page count, PDF metadata, characters of text, main language)."""
+async def _read_pdf(request: Request, file: UploadFile) -> tuple[bytes, int, dict, int, str, str]:
+    """Validated upload: (bytes to store, page count, PDF metadata, characters of text, main language, sha256 of the original file)."""
     s = request.app.state.settings
     data = await file.read(s.max_upload_bytes + 1)
     if len(data) > s.max_upload_bytes:
         raise HTTPException(413, f"File exceeds {s.max_upload_bytes // (1024 * 1024)} MB")
     if not data.startswith(b"%PDF-"):  # content sniffing; the client's filename and content-type are not trusted
         raise HTTPException(415, "Only PDF files are supported")
+    original = hashlib.sha256(data).hexdigest()
     try:
         pdf = pymupdf.open(stream=data, filetype="pdf")
     except Exception:
@@ -87,18 +92,27 @@ async def _read_pdf(request: Request, file: UploadFile) -> tuple[bytes, int, dic
         if any(max(p.rect.width, p.rect.height) > MAX_PAGE_PT for p in pdf):  # absurd page sizes make rendering explode
             raise HTTPException(422, "A page of this PDF is too large")
         active = active_content(pdf)
-        if active:  # quarantine policy (PDF-08): documents that can run code or carry files are not accepted
-            raise HTTPException(422, f"PDFs with active content are not accepted ({active})")
+        if active & REFUSED:  # quarantine policy (PDF-08)
+            raise HTTPException(422, f"PDFs that can launch programs or send data are not accepted ({', '.join(sorted(active & REFUSED))})")
+        if active & STRIPPED:  # keep the document, drop what could run or ride along with it; only the cleaned copy is stored
+            pdf.scrub(attached_files=True, embedded_files=True, javascript=True, clean_pages=False, hidden_text=False, metadata=False, redactions=False,
+                      remove_links=False, reset_fields=False, reset_responses=False, thumbnails=False, xml_metadata=False)
+            data = pdf.tobytes(garbage=3, deflate=True)
+            pdf.close()
+            pdf = pymupdf.open(stream=data, filetype="pdf")
+            if active_content(pdf) & (STRIPPED | REFUSED):
+                raise HTTPException(422, "Active content could not be removed from this PDF")
+            pdf_meta["removed_on_upload"] = sorted({"JavaScript" if k == "JS" else k for k in active & STRIPPED})
         text = "".join(page.get_text() for page in pdf)
     finally:
         pdf.close()
-    return data, page_count, pdf_meta, len(text), script_lang(text) or "en"
+    return data, page_count, pdf_meta, len(text), script_lang(text) or "en", original
 
 
 @router.post("/v1/documents/estimate")
 async def estimate_document(request: Request, file: UploadFile, tenant=Depends(current_tenant)):
     """What processing would cost and how long it would take, per output, before anything is stored (Recording 3)."""
-    _, pages, _, chars, lang = await _read_pdf(request, file)
+    _, pages, _, chars, lang, _ = await _read_pdf(request, file)
     return estimate(request.app.state.gateway, policy_of(tenant), pages, chars, lang)
 
 
@@ -113,9 +127,8 @@ async def upload(request: Request, file: UploadFile, audience: str = Form("stude
     active = conn.execute("SELECT COUNT(*) FROM documents WHERE tenant_id = ? AND status = 'processing'", (tenant["id"],)).fetchone()[0]
     if active >= int(os.environ.get("MAX_ACTIVE_DOCUMENTS", "3")):  # one GPU, one worker: keep the queue fair between tenants
         raise HTTPException(429, "Too many documents are being processed for this account; try again when one finishes")
-    data, page_count, pdf_meta, _, _ = await _read_pdf(request, file)
+    data, page_count, pdf_meta, _, _, digest = await _read_pdf(request, file)  # the original's hash: the same file is the same document
 
-    digest = hashlib.sha256(data).hexdigest()
     existing = conn.execute("SELECT * FROM documents WHERE tenant_id = ? AND sha256 = ?", (tenant["id"], digest)).fetchone()
     if existing:  # idempotent: same file, same document
         return JSONResponse({"duplicate": True, "document": _summary(conn, request, existing)}, status_code=200)
