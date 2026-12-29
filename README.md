@@ -6,7 +6,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 
 | Status | Current phase | Last updated |
 |---|---|---|
-| In development | Phase 7 — Knowledge outputs ✓ (awaiting review) · next: Phase 8 Matn mode | 2026-12-29 |
+| In development | Phase 8 — Matn mode ✓ (awaiting review) · next: Phase 9 Integration and pilot readiness | 2026-12-29 |
 
 ---
 
@@ -30,6 +30,7 @@ This is the first vertical slice of the **Grids AI Engine** platform. It covers 
 - [P. AI Tutor — implementation (Phase 5)](#p-ai-tutor--implementation-phase-5)
 - [Q. Grids AI Studio — implementation (Phase 6)](#q-grids-ai-studio--implementation-phase-6)
 - [R. Knowledge outputs — implementation (Phase 7)](#r-knowledge-outputs--implementation-phase-7)
+- [S. Matn mode: any document — implementation (Phase 8)](#s-matn-mode-any-document--implementation-phase-8)
 
 Legend used throughout: **[R1]** Recording 1 · **[R2]** Recording 2 · **[PDF]** Master Requirements · **[PROPOSED]** an engineering decision not dictated by the sources.
 
@@ -402,8 +403,17 @@ Phases follow dependency order. Each phase is a **vertical slice** (backend + UI
 9. **Validation:** 5 new tests, extended live acceptance test, browser screenshots.
 10. **DoD:** R3-02, R3-05, R3-07 and R3-08 demonstrable. Gaps in §R.6.
 
-### Phase 8 — Matn mode: any document (R3-01, R3-03, R3-06, R3-09, R3-11)
-Upload with **output selection and cost estimate before starting**. Audience setting at upload. Article-level structure and citations (e.g. legal "مادة", "Article"). **Inserted-page flip-book** reader mode (chapter openers, quiz pages, tables, decision flows) with chapter tabs, index, zoom and large-text mode. **Template-based interactive explainers** (calculator, rule checker, comparison, decision flow) grounded in cited articles. **Exports**: offline website (ZIP), MP4, MP3, Markdown, annotated PDF, JSON, images. Scrollytelling 3D stories are optional (highest cost).
+### Phase 8 — Matn mode: any document (R3-01, R3-03, R3-06, R3-09, R3-11) ✓
+1. **Objective:** Recording 3's flow for any document and audience, on the same engine.
+2. **Features:** **cost and time estimate before starting**, audience and output selection at upload, chosen outputs queued automatically. **Article-level structure and citations** ("Article 5", "المادة 13"). **Inserted-page flip-book** (cover, contents, chapter openers, chapter quizzes, explainers, mind map, "the book ended") with chapter tabs, index, zoom, large text and a page slider. **Template explainers** (calculator, rule checker, comparison, decision flow) checked against cited articles and run from validated expression trees. **Exports:** offline website ZIP, Markdown, JSON, annotated PDF, images ZIP, plus MP4/MP3. Scrollytelling stories: not built (optional).
+3. **Tasks:** migration `0008` (chunk articles, document options, explainers). `documents/{estimate,exports}.py`, the articles helper, `knowledge/explainers.py`, `studio.ensure_media` shared by the API and output queuing. An original fictional demo regulation. Extraction and outline fixes found on it.
+4. **Frontend:** upload dialog with the estimate, the flip-book reader, the explainer component, the Files page, article citations in the tutor.
+5. **Backend:** estimate/upload/articles/exports endpoints, the explainers knowledge step, queuing of chosen outputs.
+6. **AI/ML:** prompt `p7.1` explainers. Expression whitelist, numbers grounded in the cited article, structural checks on decision flows.
+7. **Dependencies:** Phases 3–7.
+8. **Output:** the demo regulation from upload to everything ready in 16 min on local models (§S.7).
+9. **Validation:** 7 new tests, two live runs, browser screenshots.
+10. **DoD:** R3-01, R3-03, R3-06, R3-09 and R3-11 demonstrable. Gaps in §S.10.
 
 ### Phase 9 — Integration, testing and pilot readiness
 End-to-end flows for both modes from one library. Playwright E2E (AR/EN, RTL). AR/EN evaluation reports. Prompt-injection tests. Upload hardening. Accessibility pass. Performance baseline. Per-tenant budgets. Signed webhooks. Docker, runbooks, backup/restore. Release checklist per the PDF release gate.
@@ -479,6 +489,7 @@ erDiagram
   media ||--o{ media_scenes : has
   documents ||--o{ knowledge : has
   documents ||--o{ practice_questions : has
+  documents ||--o{ explainers : has
   practice_questions ||--o{ practice_answers : records
   documents ||--o{ jobs : runs
   jobs ||--o{ job_events : logs
@@ -508,6 +519,7 @@ Every table carries `tenant_id`. JSON columns hold generated content (`content_j
 | `POST /v1/tts` · `GET /v1/audio/{id}` | 6 ✓ | narration + word marks, cached per text · signed audio |
 | `POST/GET /v1/documents/{id}/media` · `GET /v1/media/{id}` · `POST /v1/media/{id}/scenes/{n}/retry` · `POST /v1/media/{id}/render` · `GET /v1/media/{id}/files/{name}` | 6 ✓ | lesson/book videos and dialogues · project JSON · scene retry · extra aspect · signed files |
 | `POST/GET /v1/documents/{id}/knowledge` · `GET .../knowledge/articles/{unit}` · `GET .../knowledge/mindmap` · `GET .../practice[/round]` · `POST .../practice/answers` · `GET/POST .../review` | 7 ✓ | book home · articles · mind map · practice + mastery · teacher review |
+| `POST /v1/documents/estimate` · `POST /v1/documents` (audience, outputs) · `GET .../articles` · `GET .../knowledge/explainers` · `GET .../exports[/{name}]` | 8 ✓ | estimate before start · upload options · article index · interactive explainers · exports |
 | `POST /v1/documents/{id}/tutor/sessions` · `POST /v1/tutor/sessions/{id}/messages` (SSE) · `GET /v1/tutor/sessions/{id}` · `PATCH /v1/documents/{id}` | 5 ✓ | Hala chat · history · audience |
 
 ### External services
@@ -555,7 +567,7 @@ Target layout. Folders are created in the phase that needs them; there are no em
 ├── backend/
 │   ├── requirements.txt
 │   ├── models.toml             # (P2) model registry: providers, models, capabilities, rate cards
-│   ├── demo/                   # (P3) original bilingual demo textbook + its generator script
+│   ├── demo/                   # (P3) original bilingual demo textbook · (P8) original fictional regulation · their generator scripts
 │   ├── migrations/             # 0001_init.sql, 0002_usage.sql, ...
 │   ├── prompts/                # (P3+) versioned prompt templates
 │   ├── app/
@@ -649,7 +661,14 @@ A box is ticked only after the phase is **implemented, run and validated**.
   - [x] Teacher review queue across activities, videos/dialogues, articles/maps and questions (rejections take effect for learners)
   - [x] 5 new tests + extended live acceptance · [x] Real-model build with browser screenshots
   - Not done: semantic check of mind-map relations · cross-lingual grounding · generated (image-model) cover · reviewer roles
-- [ ] **Phase 8 — Matn mode** · [ ] Output selection + cost estimate · [ ] Article citations · [ ] Inserted-page reader · [ ] Interactive explainers · [ ] Exports
+- [x] **Phase 8 — Matn mode** (validated 2026-12-29; awaiting review)
+  - [x] Estimate before start (calls, tokens, narration characters, minutes, cost from rate cards or null) · [x] Audience + output selection at upload · [x] Chosen outputs queued after ingest
+  - [x] Article structure, index and article citations in the tutor · [x] Mirrored-bracket extraction fix · [x] Chapter promotion in outlines
+  - [x] Inserted-page flip-book: cover, contents, chapter openers, quizzes, explainers, mind map, end; chapter tabs, index, zoom, large text, slider
+  - [x] Interactive explainers (calculator, rule check, comparison, decision flow), validated and cited, in the explanation page, the flip-book and offline
+  - [x] Exports: offline website ZIP, Markdown, JSON, annotated PDF, images ZIP (+ MP4/MP3) · [x] Original fictional demo regulation
+  - [x] 7 new tests · [x] Two live runs · [x] Browser screenshots
+  - Not done: scrollytelling 3D stories (optional) · explainers that combine two articles · expression repair round
 - [ ] **Phase 9 — Integration, testing, pilot readiness**
 
 ### Suggested commits per phase
@@ -732,6 +751,7 @@ local qwen3:8b). Or from the command line:
 curl -H "Authorization: Bearer $KEY" -F "file=@backend/demo/science-and-life-part-1.pdf;type=application/pdf" http://localhost:8000/v1/documents
 ```
 Regenerate the book (optional, needs Chrome/Edge): `cd backend && .venv/Scripts/python demo/make_demo_book.py`.
+Matn mode (Phase 8): upload `backend/demo/model-workplace-regulation.pdf` (an original, fictional regulation). Choose "General readers" in the dialog to see the estimate, then the flip-book, articles and explainers. Regenerate it with `demo/make_demo_regulation.py`.
 Dev shortcut: `http://localhost:5173/?lang=en#key=<api key>&books/<id>/replay` stores the key (fragment only, never sent to a server) and opens a route.
 
 ### Tests
@@ -772,7 +792,7 @@ All keys are documented in [.env.example](.env.example). Secrets are never commi
 ### Current limitations
 - Cloud adapters (Bedrock, Polly, OpenAI) cannot be verified live without credentials. Gateway-specific limitations are listed in §M.
 - SQLite, the in-process worker and local storage are pilot-scale (upgrade path in §F).
-- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8; Studio in §Q.8; Knowledge outputs in §R.6.
+- Document Intelligence limitations are listed in §N.8; Learning Content in §O.8; AI Tutor in §P.8; Studio in §Q.8; Knowledge outputs in §R.6; Matn mode in §S.10.
 - The Teacher Hala avatar will be an **original** illustration. The character art from the recordings is not reused.
 
 ---
@@ -1468,7 +1488,7 @@ All endpoints are tenant-scoped, and the learner is a pseudonymous device id, as
 | `test_knowledge.py` | 5 | Invented summary sentence, article section, takeaway and tags are dropped. Citations fall inside the chapter. The Arabic article stays Arabic. The invented idea and bad relations are removed. Practice = the book's exercises + 3 generated per chapter (unsupported answer, duplicate options and a disagreeing answer check are dropped). A rerun makes no model calls; job events. Rounds without answers; wrong then right answers update mastery; mastered questions come last; mastery is per learner; validation. Review queue across types: approve, reject (the question leaves the bank, the activity is marked for the reader), notes normalised, tenant isolation. A model failure falls back to the book's own text, and fallbacks are not queued as AI content. Pure checks for citations, reading time, map verification and cross links |
 | `test_live_ollama.py` (opt-in, extended) | — | The real build: summary, 3 chapters, ≥9 ideas, ≥20 questions, an Arabic article citing pages 15–18 |
 
-**Totals:** **186 passed, 6 skipped** (live, opt-in) in the default run.
+**Totals at the end of Phase 7:** **186 passed, 6 skipped** (live, opt-in) in the default run.
 
 ### R.6 Limitations (Phase 7)
 
@@ -1478,3 +1498,138 @@ All endpoints are tenant-scoped, and the learner is a pseudonymous device id, as
 - Review has **no roles**: any key of the tenant can approve. RBAC arrives with a user directory (PDF-14 "where required").
 - Mastery counts the latest answer per question. There is no spaced repetition or forgetting curve yet.
 - Building runs in the same single worker as ingest and the studio: about 10 minutes for the demo book on local models.
+
+---
+
+## S. Matn mode: any document — implementation (Phase 8)
+
+**Implemented and validated (2026-12-29).** The same engine now serves Recording 3's general-audience flow:
+- upload any PDF, see the cost and time before starting, and choose the audience and the outputs;
+- read the document as a flip-book with generated pages inserted;
+- cite legal articles;
+- try rules and calculations in interactive explainers;
+- download everything, including an offline website.
+
+### S.1 Demo document
+
+`backend/demo/model-workplace-regulation.pdf` is an **original, fictional** regulation written for this project. Recording 3 used a real labour law, which is not reproduced here. It has 6 pages and 4 chapters: three in English, the fourth in Arabic. It has 15 numbered articles ("Article 5 – Overtime", "المادة (13) مكافأة نهاية الخدمة"), with concrete numbers: 45 hours a week, overtime at 150%, 14/21 days of leave, a 30-day notice period, one month's wage per year of service, a 10% cap on deductions. It is generated by `demo/make_demo_regulation.py`, which uses the same Chrome pipeline as the textbook.
+
+### S.2 Before starting: estimate, audience and outputs (R3-01)
+
+```mermaid
+flowchart LR
+  F[choose a PDF] --> E["POST /v1/documents/estimate<br/>(nothing stored)"] --> C["choose audience + outputs<br/>see minutes and cost"] --> U["POST /v1/documents<br/>audience, outputs"] --> I[ingest job] --> Q["chosen outputs queued:<br/>knowledge job, videos, dialogues"]
+```
+
+- **Estimate:** model calls, input/output tokens and narration characters per output, from the page count and text length. These are priced with the rate cards of the models routing would actually pick (chat, speech, embeddings).
+  - Cost is **`null`, never guessed**, when a model has no price. Local models show "no charge".
+  - Without an embedding model nothing is spent on embeddings, so that part counts as zero.
+  - Time comes from throughput measured in Phases 3–7. Measured on the regulation: estimated 0.7 min to understand it, and it actually took about 70 s.
+- **Upload options:**
+  - `audience` (child / student / general / professional) sets the tone everywhere: tutor, studio, knowledge.
+  - `outputs` (activities, knowledge, lesson_videos, book_video, dialogues, or `none`). Activities are skipped when they aren't chosen.
+  - When ingest finishes, the chosen outputs are queued (`outputs_queued` event). This is idempotent, so reprocessing never duplicates work.
+- **The UI:** choosing a file opens a dialog with the estimate. The audience presets the outputs: children/students get the interactive book and knowledge; general readers get knowledge and dialogues. Each output has a checkbox with its calls, minutes and cost, then a total and **Start**.
+
+### S.3 Legal structure and citations (R3-11)
+
+- `article_heading()` recognises "Article 5 – Overtime", "Art. 7", "المادة (13) …" and "مادة ٤:" (Arabic-Indic digits). It does not match "Articles 1 to 3" or "المواد 12 إلى 15".
+- Each article's own text runs to the next article or chapter. Each chunk records its article (`chunks.article`), so **tutor citations read "Article 5 · page 3"**. Measured live: "How much is overtime paid?" → "…150% of the normal hourly wage [1]", citing Article 5.
+- `GET /v1/documents/{id}/articles` is the index: number, label, title, page.
+- **Extraction fix:** in a right-to-left line, brackets around a number are drawn mirrored (")12(" for "(12)"). They were being read as "المادة 12()". They are now flipped back, and the demo textbook's 100% Arabic accuracy check still passes.
+- **Outline fix:** the model put the whole regulation in one unit, with the chapters as its lessons. One unit whose lessons are chapters is now promoted to chapter units. The heuristic outline also ignores a title page's top-level headings.
+
+### S.4 Interactive explainers (R3-06)
+
+A new knowledge step, **explainers**, runs per chapter (summary → explain → map → explainers → practice). The model proposes up to 2 specs. **Nothing it writes is executed.**
+
+| Kind | Spec | Checks |
+|---|---|---|
+| **calculator** | inputs (name, label, unit, min, max, default) + formula | The formula is parsed with a whitelist (numbers, input names, `+ - * /`, `min`, `max`) into a JSON tree that the browser interprets. There is no `eval`. It must give a number on the defaults |
+| **rule_check** | inputs + rules (`when` condition → message) + an OK message | Conditions are parsed the same way (comparisons, and/or) and must be true or false |
+| **comparison** | columns + rows | Full rows only. Numbers come from the article, and the table must be supported by it (≥0.5) |
+| **decision** | yes/no question nodes ending in outcomes | Every path must end in an outcome, with no loops. The text must be supported by the article |
+
+For every kind:
+- **Every number must appear in the cited article's text.** A factor such as 1.5 may appear as "150%"; 0, 1 and 100 are free.
+- **The cited article must belong to the chapter.**
+- Books without articles cite the page that best supports the explainer.
+- Rejected specs are recorded with their reason. Explainers appear in the review queue, on the chapter's explanation page ("Try it") and in the flip-book, and they keep working in the offline website.
+
+**Measured live (qwen3:8b):** 8 specs proposed, **4 kept**:
+- monthly wage ÷ 195 (Article 2);
+- daily hours × days (Article 4);
+- end-of-service pay = wage × years (المادة 13);
+- a deduction-cap check (المادة 14).
+
+4 were rejected: two had invalid syntax; one used "45 hours", which is in Article 4, while citing Article 5; and one table had a number that is not in its article.
+
+### S.5 Flip-book reader with inserted pages (R3-03)
+
+`#/books/<id>/flip[/<page>]`: the original pages turn as they are (a page-turn animation), with pages the engine wrote inserted between them:
+- a **cover** (designed, with the summary);
+- **contents**;
+- a **chapter opener** before each chapter (intro, "In this chapter", read the explanation);
+- after each chapter, a **chapter quiz** (3 questions from the bank, answered in place) and its **explainers**;
+- the **mind map** page and **"The book ended"**.
+
+Controls: **chapter tabs** on the edge, a **page slider**, the **index** (chapters and articles), **zoom**, a **large-text mode** (the page's text in a large font instead of the image), and "page 3 of 6" for original pages or "page added by the engine". Arrow keys turn pages, and the reading position feeds "Continue reading". The book home opens the flip-book for general and professional audiences and the Recording 1 reader for children and students; both are always available.
+
+### S.6 Exports (R3-09)
+
+`GET /v1/documents/{id}/exports` lists signed download links (built on request from the database):
+
+| File | Contents |
+|---|---|
+| **Offline website (ZIP)** | `index.html` (summary, chapters, articles, videos and dialogues), one page per chapter (explanation, **working explainers**, practice questions with hidden answers, page images), the mind map, CSS and a small JS interpreter for the explainer trees. All generated text is HTML-escaped (tested with a `<script>` title) |
+| **Markdown** | Title, summary, the article index, then per chapter: the explanation (with page citations) and the full text |
+| **JSON** | Identity, outline, articles, pages, chapters (explanation and mind map), explainers, practice, activities, ready media. Rejected items are left out |
+| **Annotated PDF** | The original PDF with a dashed box and note for each activity (colour by type) and a note on each explainer's article page |
+| **Images (ZIP)** | Every page image and section crop |
+| **MP4 / MP3** | Each ready video and dialogue (from the studio) |
+
+### S.7 Live results (local qwen3:8b + Piper, RTX 3050)
+
+| Measure | Result |
+|---|---|
+| Estimate for the regulation | 6 pages, 3,253 characters. Understand 8 calls / 0.7 min · knowledge 6 calls / 3.2 min · dialogues 2 calls / 2.6 min · no charge (local) |
+| Upload → everything ready (audience general; knowledge + dialogues) | **15 min 54 s** |
+| Structure | 4 chapters (the promotion fix), 15 articles with correct pages and Arabic titles |
+| Knowledge | 14 explanation sections, 23 ideas / 20 relations, 18 practice questions, **4 interactive explainers** |
+| Dialogues | 5: the whole document, plus one per chapter (the Arabic chapter's dialogue is in Arabic) |
+| Exports | All 5 built (offline site 4.6 MB, JSON 52 KB, Markdown 10 KB, annotated PDF, images 334 KB) |
+
+**Caught while validating:**
+- The single-unit outline, now promoted to chapters.
+- The mirrored brackets in Arabic article headings, now flipped back.
+- An explainer number taken from the wrong article, now rejected by the citation check.
+
+### S.8 API
+
+| Endpoint | Notes |
+|---|---|
+| `POST /v1/documents/estimate` (multipart file) | Per-output calls, tokens, narration characters, minutes and cost (or `null`), the models that would be used, and `priced`. Nothing is stored |
+| `POST /v1/documents` + form `audience`, `outputs` | As before, plus the options (422 for unknown values). Summaries now include `audience` and `outputs` |
+| `GET /v1/documents/{id}/articles` | The article index |
+| `GET /v1/documents/{id}/knowledge/explainers?unit=` | Validated explainer specs with citations (rejected ones hidden) |
+| `GET /v1/documents/{id}/exports` · `GET /v1/documents/{id}/exports/{name}?exp&sig` | The file list (exports + media) · an export, built on request (allow-listed names) |
+| `POST /v1/documents/{id}/review` | Now also accepts `type: explainer` |
+
+### S.9 Tests
+
+| Suite | Count | Covers |
+|---|---|---|
+| `test_matn.py` | 7 | Chapter promotion; article headings (EN/AR/Arabic-Indic digits, plurals excluded) and mirrored brackets read correctly from the PDF; the regulation's article index, chunk articles and retrieval carrying them, chapters as units, activities skipped when not chosen; the estimate (no storage, local = null cost, a priced tenant's exact cost, unknown speech cost stays null, 415); upload options validation and **chained outputs** (knowledge + book video queued and built, no activities); explainer safety and grounding (blocked expressions such as `__import__`, `**`, attributes and lambdas; numbers outside the cited article; the wrong article; duplicate input names; non-boolean rules; decision loops; table numbers; page citations without articles); explainers built in the knowledge job, rerun idempotent, review rejects them; **all exports** (Markdown article index, JSON contents, annotations in the PDF, page images, offline site files with escaped HTML and embedded explainers, bad signature 403, traversal 404, tenant isolation) |
+| `test_knowledge.py` | updated | The five knowledge steps |
+
+**Totals:** **193 passed, 6 skipped** (live, opt-in) in the default run. One test failed once and passed on every rerun; it is listed in S.10.
+
+### S.10 Limitations (Phase 8)
+
+- **Scrollytelling 3D stories** (Recording 3's "Working hours and leave" story) are not built. The roadmap marked them optional and the most costly. The explainers cover the interactive rules, without the story.
+- **Explainers stay within one article.** A calculation that needs two articles (for example the normal hourly wage from Article 2 together with overtime from Article 5) is rejected. That is safe but strict.
+- The model often writes invalid expression syntax: 2 of 8 live specs were rejected for it. A repair round, as for JSON, would help.
+- The estimate is a model of averages, and the times are from this dev machine. Actual usage and cost are metered per request (`/v1/ai/usage`).
+- The estimate uploads the file once, and the start uploads it again. A draft document would avoid the second upload, but the documents table's status constraint can't be widened in SQLite without a rebuild.
+- The flip-book shows one page at a time (no two-page spread), and inserted pages are generated on view rather than stored.
+- **An intermittent test failure:** one test failed once in a full run and passed on every rerun since. It is probably timing-sensitive, and it needs tracking in Phase 9.

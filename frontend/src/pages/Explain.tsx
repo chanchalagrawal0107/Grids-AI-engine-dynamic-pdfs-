@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { createMedia, getArticle, getDocument, getKnowledge, type Article, type DocDetail, type Knowledge } from "../api";
+import { createMedia, getArticle, getDocument, getExplainers, getKnowledge, type Article, type DocDetail, type Explainer as Spec, type Knowledge } from "../api";
+import Explainer from "../components/Explainer";
 import { mediaHref } from "../components/StudioPanel";
 import { useI18n } from "../i18n";
 import { Karaoke, useSpeech, VoiceNotes } from "../speech";
@@ -12,6 +13,7 @@ export default function Explain({ docId, unitId }: { docId: string; unitId?: str
   const [k, setK] = useState<Knowledge | null>(null);
   const [doc, setDoc] = useState<DocDetail | null>(null);
   const [a, setA] = useState<Article | null>(null);
+  const [specs, setSpecs] = useState<Spec[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -23,6 +25,7 @@ export default function Explain({ docId, unitId }: { docId: string; unitId?: str
     setA(null);
     speech.stop();
     if (unit) getArticle(docId, unit).then(setA, (e) => setError(String(e.message ?? e)));
+    if (unit) getExplainers(docId, unit).then(setSpecs, () => setSpecs([]));
   }, [docId, unit]);
 
   if (error) return <p className="card notice error">{error}</p>;
@@ -76,6 +79,8 @@ export default function Explain({ docId, unitId }: { docId: string; unitId?: str
               </p>
             </section>
           ))}
+          {specs.length > 0 && <h2>{t("tryIt")}</h2>}
+          {specs.map((s) => <Explainer key={s.id} spec={s} onCite={(p) => (location.hash = `#/books/${docId}/flip/${p}`)} />)}
           {a.takeaway && <p className="takeaway">💡 <Karaoke text={a.takeaway} charIndex={spoken(a.takeaway)} /></p>}
           <p className="muted small">{a.generator === "fallback" ? t("fromTheBook") : a.review === "approved" ? t("teacherApproved") : t("aiMedia")}</p>
           <details className="full-text">

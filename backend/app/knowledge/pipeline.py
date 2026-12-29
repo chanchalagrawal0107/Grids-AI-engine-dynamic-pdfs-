@@ -11,9 +11,10 @@ from ..gateway.api import policy_of
 from ..gateway.schemas import GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
 from ..studio.script import check_questions, agreed_questions
-from . import write as W
+from ..documents.pipeline import articles
+from . import explainers as X, write as W
 
-KNOWLEDGE_STEPS = ["summary", "explain", "map", "practice"]
+KNOWLEDGE_STEPS = ["summary", "explain", "map", "explainers", "practice"]
 
 
 def _lang(pages, default="en") -> str:
@@ -79,11 +80,15 @@ def make_knowledge_handler(state):
                           lambda u=u: _checked(ask_in(u["lang"])(W.map_messages(u["title"], u["pages"], u["lang"]), W.MapOut, 1200),
                                                lambda out, u=u: W.verify_map(out, u["pages"])),
                           lambda u=u: W.fallback_map(u["topics"]))
+            with ctx.step("explainers"):
+                for u in units:
+                    _explainers(ctx, conn, doc, u, ask_in(u["lang"]))
             with ctx.step("practice"):
                 for u in units:
                     _practice(ctx, conn, doc, u, ask_in(u["lang"]), audience)
             counts = {k: n for k, n in conn.execute("SELECT kind, COUNT(*) FROM knowledge WHERE document_id = ? GROUP BY kind", (doc["id"],))}
             counts["questions"] = conn.execute("SELECT COUNT(*) FROM practice_questions WHERE document_id = ?", (doc["id"],)).fetchone()[0]
+            counts["explainers"] = conn.execute("SELECT COUNT(*) FROM explainers WHERE document_id = ?", (doc["id"],)).fetchone()[0]
             ctx.emit("knowledge_ready", counts, step="practice")
         finally:
             conn.close()
@@ -117,6 +122,36 @@ def _make(ctx, conn, doc, kind, unit, lang, generate, fallback) -> None:
     brief = {"summary": lambda c: {"summary": c["summary"]}, "article": lambda c: {"title": c["title"], "sections": len(c["sections"])},
              "mindmap": lambda c: {"ideas": len(c["ideas"]), "relations": len(c["relations"])}}[kind](content)
     ctx.emit(f"{kind}_ready", {"unit_id": unit_id, "unit": unit["title"] if unit else None, "generator": meta.get("generator"), **brief})
+
+
+def _explainers(ctx, conn, doc, unit, ask) -> None:
+    """Interactive explainers for one chapter; the chapter's article row records that the step ran (zero explainers is a valid result)."""
+    row = conn.execute("SELECT id, meta FROM knowledge WHERE document_id = ? AND kind = 'article' AND unit_id = ?", (doc["id"], unit["id"])).fetchone()
+    meta = json.loads(row["meta"]) if row else {}
+    if row is not None and "explainers" not in meta:
+        arts = articles(conn, doc["id"], unit["start_page"], unit["end_page"])
+        report = {"proposed": 0, "kept": 0, "rejected": []}
+        try:
+            out, info = ask(X.explainer_messages(unit["title"], unit["pages"], unit["lang"], [a["label"] for a in arts]), X.ExplainersOut, 1800)
+            rows = []
+            for ex in out["explainers"]:
+                spec, why = X.verify(ex, arts, unit["pages"])
+                report["proposed"] += 1
+                if spec is None:
+                    report["rejected"].append({"title": ex["title"], "reason": why})
+                    continue
+                rows.append((str(uuid.uuid4()), doc["tenant_id"], doc["id"], unit["id"], spec["kind"], unit["lang"], json.dumps(spec, ensure_ascii=False),
+                             json.dumps([spec["citation"]], ensure_ascii=False), json.dumps({"ai_generated": True, "model": info.get("model")})))
+            report["kept"] = len(rows)
+        except GatewayError as e:
+            if _is_fatal(e):
+                raise _fatal(e)
+            rows, report = [], {**report, "llm_error": e.category.value}
+        with conn:
+            conn.executemany("INSERT INTO explainers (id, tenant_id, document_id, unit_id, kind, lang, spec, citations, meta) VALUES (?,?,?,?,?,?,?,?,?)", rows)
+            conn.execute("UPDATE knowledge SET meta = ? WHERE id = ?", (json.dumps({**meta, "explainers": report}, ensure_ascii=False), row["id"]))
+    kinds = [r[0] for r in conn.execute("SELECT kind FROM explainers WHERE document_id = ? AND unit_id = ?", (doc["id"], unit["id"]))]
+    ctx.emit("explainers_ready", {"unit_id": unit["id"], "unit": unit["title"], "kinds": kinds})
 
 
 def _practice(ctx, conn, doc, unit, ask, audience) -> None:

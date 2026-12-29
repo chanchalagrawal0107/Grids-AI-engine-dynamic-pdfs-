@@ -5,15 +5,20 @@ import sqlite3
 import uuid
 
 import pymupdf
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 
 from ..auth import current_tenant
 from ..db import get_db
 from ..jobs import job_view
-from .pipeline import INGEST_STEPS, search
+from ..gateway.api import policy_of
+from ..text import script_lang
+from .estimate import OUTPUTS, estimate
+from .exports import EXPORTS, build as build_export, slug
+from .pipeline import INGEST_STEPS, articles, search
 
 router = APIRouter(tags=["documents"])
+AUDIENCES = ("child", "student", "general", "professional")
 
 
 def _doc_or_404(conn, document_id: str, tenant_id: str) -> sqlite3.Row:
@@ -40,12 +45,13 @@ def _summary(conn, request: Request, d: sqlite3.Row) -> dict:
         "units": counts[0], "lessons": counts[1], "flagged_pages": counts[2],
         "cover_url": _image_url(d["id"], 1, "thumb", token),
         "job": {"id": job["id"], "status": job["status"]} if job else None,
+        "audience": d["audience"], "outputs": json.loads(d["options"]).get("outputs", ["activities"]),
         "created_at": d["created_at"],
     }
 
 
-@router.post("/v1/documents", status_code=202)
-async def upload(request: Request, file: UploadFile, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+async def _read_pdf(request: Request, file: UploadFile) -> tuple[bytes, int, dict, int, str]:
+    """Validated upload: (bytes, page count, PDF metadata, characters of text, main language)."""
     s = request.app.state.settings
     data = await file.read(s.max_upload_bytes + 1)
     if len(data) > s.max_upload_bytes:
@@ -62,8 +68,28 @@ async def upload(request: Request, file: UploadFile, tenant=Depends(current_tena
         if not 1 <= pdf.page_count <= s.max_pages:
             raise HTTPException(422, f"PDF must have between 1 and {s.max_pages} pages")
         page_count, pdf_meta = pdf.page_count, {k: v for k, v in (pdf.metadata or {}).items() if v}
+        text = "".join(page.get_text() for page in pdf)
     finally:
         pdf.close()
+    return data, page_count, pdf_meta, len(text), script_lang(text) or "en"
+
+
+@router.post("/v1/documents/estimate")
+async def estimate_document(request: Request, file: UploadFile, tenant=Depends(current_tenant)):
+    """What processing would cost and how long it would take, per output, before anything is stored (Recording 3)."""
+    _, pages, _, chars, lang = await _read_pdf(request, file)
+    return estimate(request.app.state.gateway, policy_of(tenant), pages, chars, lang)
+
+
+@router.post("/v1/documents", status_code=202)
+async def upload(request: Request, file: UploadFile, audience: str = Form("student"), outputs: str = Form("activities"),
+                 tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+    """Upload a PDF. `audience` sets the tone; `outputs` (comma-separated: activities, knowledge, lesson_videos, book_video, dialogues)
+    are made after the document is understood."""
+    chosen = [o.strip() for o in outputs.split(",") if o.strip() and o.strip() != "none"]  # "none": understand the document only
+    if audience not in AUDIENCES or any(o not in OUTPUTS for o in chosen):
+        raise HTTPException(422, f"audience must be one of {AUDIENCES}; outputs must be among {OUTPUTS}")
+    data, page_count, pdf_meta, _, _ = await _read_pdf(request, file)
 
     digest = hashlib.sha256(data).hexdigest()
     existing = conn.execute("SELECT * FROM documents WHERE tenant_id = ? AND sha256 = ?", (tenant["id"], digest)).fetchone()
@@ -77,8 +103,8 @@ async def upload(request: Request, file: UploadFile, tenant=Depends(current_tena
     path.write_bytes(data)
     filename = (file.filename or "document.pdf").replace("\\", "/").rsplit("/", 1)[-1][:200]
     with conn:
-        conn.execute("INSERT INTO documents (id, tenant_id, filename, sha256, size_bytes, page_count, pdf_meta) VALUES (?,?,?,?,?,?,?)",
-                     (doc_id, tenant["id"], filename, digest, len(data), page_count, json.dumps(pdf_meta, ensure_ascii=False)))
+        conn.execute("INSERT INTO documents (id, tenant_id, filename, sha256, size_bytes, page_count, pdf_meta, audience, options) VALUES (?,?,?,?,?,?,?,?,?)",
+                     (doc_id, tenant["id"], filename, digest, len(data), page_count, json.dumps(pdf_meta, ensure_ascii=False), audience, json.dumps({"outputs": chosen})))
     jobs = request.app.state.jobs
     job_id = jobs.create(conn, tenant["id"], "ingest_document", doc_id)
     jobs.submit(job_id)
@@ -142,6 +168,44 @@ def search_document(document_id: str, q: str = Query(..., min_length=1, max_leng
                     tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
     _doc_or_404(conn, document_id, tenant["id"])
     return {"query": q, "results": search(conn, tenant["id"], document_id, q, limit)}
+
+
+@router.get("/v1/documents/{document_id}/articles")
+def list_articles(document_id: str, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+    """The document's legal articles in order ("Article 5", "المادة 13"), each with its title and page: the index of Recording 3."""
+    _doc_or_404(conn, document_id, tenant["id"])
+    return {"articles": [{k: a[k] for k in ("number", "label", "title", "page", "page_label")} for a in articles(conn, document_id)]}
+
+
+@router.get("/v1/documents/{document_id}/exports")
+def list_exports(document_id: str, request: Request, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+    """Files to download (Recording 3, "Files"): the document exports, plus each ready video (MP4) and dialogue (MP3)."""
+    d = _doc_or_404(conn, document_id, tenant["id"])
+    storage = request.app.state.storage
+    t = storage.sign(d["tenant_id"], f"exports:{document_id}")
+    files = [{"name": n, "label": label, "url": f"/v1/documents/{document_id}/exports/{n}?exp={t['exp']}&sig={t['sig']}"} for n, label in EXPORTS.items()]
+    for m in conn.execute("SELECT id, kind, title, outputs FROM media WHERE document_id = ? AND status = 'ready'", (document_id,)):
+        mt = storage.sign(d["tenant_id"], "media:" + m["id"])
+        outputs = json.loads(m["outputs"])
+        for f in [v["file"] for v in outputs.get("videos", {}).values()] + ([outputs["audio"]["file"]] if "audio" in outputs else []):
+            files.append({"name": f, "label": f"{m['title']} ({f.rsplit('.', 1)[1].upper()})", "url": f"/v1/media/{m['id']}/files/{f}?exp={mt['exp']}&sig={mt['sig']}",
+                          "media_id": m["id"], "kind": m["kind"]})
+    return {"files": files}
+
+
+@router.get("/v1/documents/{document_id}/exports/{name}")
+def get_export(document_id: str, name: str, request: Request, exp: int, sig: str, conn: sqlite3.Connection = Depends(get_db)):
+    d = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+    storage = request.app.state.storage
+    if d is None or not storage.verify(d["tenant_id"], f"exports:{document_id}", exp, sig):
+        raise HTTPException(403, "Invalid or expired link")
+    if name not in EXPORTS:  # allow-list: no path traversal
+        raise HTTPException(404, "Unknown export")
+    path = build_export(conn, storage, dict(d), name)
+    ext = name.rsplit(".", 1)[1]
+    media = {"zip": "application/zip", "md": "text/markdown; charset=utf-8", "json": "application/json", "pdf": "application/pdf"}[ext]
+    stem = slug(d["title"] or d["filename"].rsplit(".", 1)[0])
+    return FileResponse(path, media_type=media, filename=f"{stem}-{name}")
 
 
 @router.delete("/v1/documents/{document_id}", status_code=204)

@@ -140,6 +140,12 @@ def heuristic_identity(front_text: str, pdf_meta: dict, first_heading: str | Non
 
 
 def heuristic_outline(headings: list[Heading]) -> Outline | None:
+    first = min((h.page_no for h in headings), default=1)
+    if not any(h.level == 1 for h in headings if h.page_no > first):
+        # the only top-level headings are on the title page (a regulation, a report): its level-2 chapters are the units
+        chapters = [h for h in headings if h.level == 2 and h.page_no > first and _UNIT.match(h.text) and not _BACK.search(h.text)]
+        if chapters:
+            return Outline(units=[OutlineUnit(title=h.text, start_page=h.page_no, lessons=[OutlineLesson(title=h.text, start_page=h.page_no)]) for h in chapters])
     units: list[OutlineUnit] = []
     unit_heads = [h for h in headings if h.level == 1 and _UNIT.match(h.text)] or [h for h in headings if h.level == 1]
     for i, u in enumerate(unit_heads):
@@ -152,6 +158,15 @@ def heuristic_outline(headings: list[Heading]) -> Outline | None:
         return Outline(units=units) if units else None
     except ValueError:
         return None
+
+
+def promote_chapters(outline: Outline) -> Outline:
+    """One unit whose lessons are chapters (measured on a regulation: the whole document became one unit): the chapters are the units."""
+    if len(outline.units) == 1:
+        chapters = [l for l in outline.units[0].lessons if _UNIT.match(l.title)]
+        if len(chapters) >= 2:
+            return Outline(units=[OutlineUnit(title=l.title, start_page=l.start_page, lessons=[OutlineLesson(title=l.title, start_page=l.start_page)]) for l in chapters])
+    return outline
 
 
 def _similar(a: str, b: str) -> float:

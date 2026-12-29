@@ -2,8 +2,6 @@
 import json
 import re
 import sqlite3
-import uuid
-from collections import Counter
 from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -15,7 +13,7 @@ from ..db import get_db
 from ..gateway.api import policy_of
 from ..text import script_lang
 from . import voice as V
-from .pipeline import ASPECT_KEY, queue
+from .pipeline import ASPECT_KEY, ensure_media, queue
 
 router = APIRouter(tags=["studio"])
 _FILE = re.compile(r"^(video-(16x9|9x16|1x1)\.mp4|captions\.(srt|vtt)|dialogue\.mp3)$")
@@ -116,19 +114,7 @@ def create_media(document_id: str, body: MediaIn, request: Request, tenant=Depen
         rng = (1, d["page_count"]) if d["outline_meta"] else None
     if rng is None:
         raise HTTPException(404 if body.scope_id else 409, "Lesson or unit not found" if body.scope_id else "The book has not been understood yet")
-    langs = Counter(r[0] for r in conn.execute("SELECT lang FROM pages WHERE document_id = ? AND page_no BETWEEN ? AND ? AND lang IS NOT NULL", (document_id, *rng)))
-    lang = body.lang or (langs.most_common(1)[0][0] if langs else "en")
-    m = conn.execute("SELECT * FROM media WHERE document_id = ? AND kind = ? AND scope_id IS ? AND lang = ?", (document_id, body.kind, body.scope_id, lang)).fetchone()
-    if m is not None and (m["status"] == "ready" or _busy(conn, m)):
-        return _summary(m)
-    if m is None:
-        media_id = str(uuid.uuid4())
-        with conn:
-            conn.execute("INSERT INTO media (id, tenant_id, document_id, kind, scope_id, lang) VALUES (?,?,?,?,?,?)",
-                         (media_id, tenant["id"], document_id, body.kind, body.scope_id, lang))
-    else:
-        media_id = m["id"]  # failed earlier: resume from the last finished step
-    queue(request.app.state, conn, media_id, tenant["id"], document_id)
+    media_id = ensure_media(request.app.state, conn, tenant["id"], document_id, body.kind, body.scope_id, tuple(rng), body.lang)
     return _summary(_media(conn, media_id, tenant["id"]))
 
 

@@ -57,7 +57,8 @@ export default function Book({ docId }: { docId: string }) {
             </p>
           )}
           <div className="row">
-            {lastPage(docId) && <a className="btn primary" href={`#/books/${docId}/read/${lastPage(docId)}`}>{t("continueReading")}</a>}
+            {lastPage(docId) && <a className="btn primary" href={`#/books/${docId}/${["general", "professional"].includes(doc.audience) ? "flip" : "read"}/${lastPage(docId)}`}>{t("continueReading")}</a>}
+            <a className={`btn ${["general", "professional"].includes(doc.audience) && !lastPage(docId) ? "primary" : ""}`} href={`#/books/${docId}/flip`}>📖 {t("readTheBook")}</a>
             {sections && sections.length > 0 ? (
               <a className={`btn ${lastPage(docId) ? "" : "primary"}`} href={`#/books/${docId}/read`}>{t("openForKids")}</a>
             ) : (

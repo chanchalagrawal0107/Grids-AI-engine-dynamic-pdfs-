@@ -41,7 +41,8 @@ def system_prompt(audience: str, lang: str) -> str:
 
 
 def build_messages(question: str, sources: list[dict], history: list[dict], audience: str, lang: str) -> list[dict]:
-    block = "\n\n".join(f"[{i + 1}] (page {s['label']}{' · ' + s['lesson'] if s['lesson'] else ''})\n{for_llm(s['text'])}" for i, s in enumerate(sources))
+    block = "\n\n".join(f"[{i + 1}] (page {s['label']}{' · ' + s['article'] if s.get('article') else ''}{' · ' + s['lesson'] if s['lesson'] else ''})\n{for_llm(s['text'])}"
+                          for i, s in enumerate(sources))
     return [{"role": "system", "content": system_prompt(audience, lang)},
             *[{"role": h["role"], "content": h["content"]} for h in history[-HISTORY_TURNS:]],
             {"role": "user", "content": f"<sources>\n{block}\n</sources>\n\nQuestion: {for_llm(question)}"}]
@@ -49,7 +50,7 @@ def build_messages(question: str, sources: list[dict], history: list[dict], audi
 
 def cited(answer: str, sources: list[dict]) -> list[dict]:
     used = sorted({int(n) for n in _CITE.findall(answer) if 1 <= int(n) <= len(sources)})
-    return [{"n": n, **{k: sources[n - 1][k] for k in ("chunk_id", "page", "label", "lesson")}} for n in used]
+    return [{"n": n, **{k: sources[n - 1].get(k) for k in ("chunk_id", "page", "label", "lesson", "article")}} for n in used]
 
 
 def answer(gateway, conn, tenant, session, question: str, page: int | None, request_id: str) -> Iterator[dict]:
@@ -72,7 +73,7 @@ def answer(gateway, conn, tenant, session, question: str, page: int | None, requ
             embed_note = e.category.value
     found = hybrid_search(conn, tenant["id"], doc["id"], question, qvec, model, page)
     sources = found["chunks"]
-    yield {"type": "sources", "sources": [{"n": i + 1, **{k: s[k] for k in ("chunk_id", "page", "label", "lesson", "heading")}} for i, s in enumerate(sources)],
+    yield {"type": "sources", "sources": [{"n": i + 1, **{k: s.get(k) for k in ("chunk_id", "page", "label", "lesson", "heading", "article")}} for i, s in enumerate(sources)],
            "retrieval": {k: found[k] for k in ("relevant", "max_cos", "mode")}}
 
     meta = {"prompt_version": PROMPT_VERSION, "retrieval": {k: found[k] for k in ("relevant", "max_cos", "mode")}, "embed_error": embed_note}

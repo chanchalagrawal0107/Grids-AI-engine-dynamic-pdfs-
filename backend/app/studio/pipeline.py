@@ -5,6 +5,7 @@ its events from stored data (the replay UI depends on it). Scenes are voiced and
 is marked and the others continue, so retrying it re-does only that scene (PDF-11/12).
 """
 import json
+import uuid
 
 from ..documents.pipeline import _fatal, _is_fatal
 from ..gateway.api import policy_of
@@ -23,6 +24,24 @@ def queue(state, conn, media_id: str, tenant_id: str, document_id: str) -> str:
         conn.execute("UPDATE media SET job_id = ?, status = 'queued', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (job_id, media_id))
     state.jobs.submit(job_id)
     return job_id
+
+
+def ensure_media(state, conn, tenant_id: str, document_id: str, kind: str, scope_id: str | None, rng: tuple[int, int], lang: str | None = None) -> str:
+    """The media item for (kind, scope, language), queued unless it is ready or already being made. Returns its id."""
+    from collections import Counter
+
+    langs = Counter(r[0] for r in conn.execute("SELECT lang FROM pages WHERE document_id = ? AND page_no BETWEEN ? AND ? AND lang IS NOT NULL", (document_id, *rng)))
+    lang = lang or (langs.most_common(1)[0][0] if langs else "en")
+    m = conn.execute("SELECT * FROM media WHERE document_id = ? AND kind = ? AND scope_id IS ? AND lang = ?", (document_id, kind, scope_id, lang)).fetchone()
+    busy = m is not None and m["job_id"] is not None and conn.execute("SELECT 1 FROM jobs WHERE id = ? AND status IN ('queued', 'running')", (m["job_id"],)).fetchone()
+    if m is not None and (m["status"] == "ready" or busy):
+        return m["id"]
+    media_id = m["id"] if m else str(uuid.uuid4())  # a failed item resumes from its last finished step
+    if m is None:
+        with conn:
+            conn.execute("INSERT INTO media (id, tenant_id, document_id, kind, scope_id, lang) VALUES (?,?,?,?,?,?)", (media_id, tenant_id, document_id, kind, scope_id, lang))
+    queue(state, conn, media_id, tenant_id, document_id)
+    return media_id
 
 
 def scope(conn, media) -> dict:

@@ -24,7 +24,7 @@ class AnswerIn(BaseModel):
 
 
 class ReviewIn(BaseModel):
-    type: Literal["section", "media", "knowledge", "question"]
+    type: Literal["section", "media", "knowledge", "question", "explainer"]
     id: str
     decision: Review
     note: str | None = Field(None, max_length=500)
@@ -88,7 +88,8 @@ def overview(document_id: str, tenant=Depends(current_tenant), conn: sqlite3.Con
         "units": units,
         "counts": {"chapters": sum(1 for u in units if u["article"]), "sections": sum(u["article"]["sections"] for u in units if u["article"]),
                    "ideas": sum(u["mindmap"]["ideas"] for u in units if u["mindmap"]), "relations": sum(u["mindmap"]["relations"] for u in units if u["mindmap"]),
-                   "questions": sum(questions.values())},
+                   "questions": sum(questions.values()),
+                   "explainers": conn.execute("SELECT COUNT(*) FROM explainers WHERE document_id = ? AND review != 'rejected'", (document_id,)).fetchone()[0]},
         "media": {r["kind"]: {"count": r["n"], "duration_ms": r["ms"]} for r in media},
         "review": _review_counts(conn, document_id),
         "job": dict(job) if job else None,
@@ -231,7 +232,23 @@ def review_items(conn, document_id: str) -> list[dict]:
         items.append({"type": "question", "id": q["id"], "kind": q["origin"], "title": q["question"], "page": (json.loads(q["pages"]) or [None])[0],
                       "preview": f"→ {opts[q['answer']]}" + (f" · {q['explanation']}" if q["explanation"] else ""), "score": None, "unsupported": [],
                       "review": q["review"], "note": q["review_note"]})
+    for x in conn.execute("SELECT * FROM explainers WHERE document_id = ?", (document_id,)):
+        spec = json.loads(x["spec"])
+        c = spec["citation"]
+        detail = spec.get("formula") or " · ".join(r["when"] + " → " + r["message"] for r in spec.get("rules", [])) or " · ".join(spec.get("columns", [])) \
+            or " · ".join(n["question"] or n["outcome"] for n in spec.get("nodes", []))
+        items.append({"type": "explainer", "id": x["id"], "kind": x["kind"], "title": spec["title"], "page": c["page"],
+                      "preview": (f"{c['article']} · " if c["article"] else "") + detail[:280], "score": None, "unsupported": [], "review": x["review"], "note": x["review_note"]})
     return items
+
+
+@router.get("/v1/documents/{document_id}/knowledge/explainers")
+def explainers(document_id: str, unit: str | None = None, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
+    """Interactive explainers (calculator, rule checker, comparison, decision flow), each citing its article and page."""
+    _doc(conn, document_id, tenant["id"])
+    rows = conn.execute("SELECT * FROM explainers WHERE document_id = ? AND review != 'rejected'" + (" AND unit_id = ?" if unit else ""),
+                        (document_id, unit) if unit else (document_id,)).fetchall()
+    return {"explainers": [{"id": r["id"], "unit_id": r["unit_id"], "lang": r["lang"], "review": r["review"], **json.loads(r["spec"])} for r in rows]}
 
 
 @router.get("/v1/documents/{document_id}/review")
@@ -247,7 +264,7 @@ def review_queue(document_id: str, status: Literal["unreviewed", "approved", "re
 def decide(document_id: str, body: ReviewIn, tenant=Depends(current_tenant), conn: sqlite3.Connection = Depends(get_db)):
     """Approve or reject one AI-written item. Rejected questions leave the practice bank; rejected activities leave the reader."""
     _doc(conn, document_id, tenant["id"])
-    table = {"section": "sections", "media": "media", "knowledge": "knowledge", "question": "practice_questions"}[body.type]
+    table = {"section": "sections", "media": "media", "knowledge": "knowledge", "question": "practice_questions", "explainer": "explainers"}[body.type]
     row = conn.execute(f"SELECT * FROM {table} WHERE id = ? AND document_id = ?", (body.id, document_id)).fetchone()
     if row is None:
         raise HTTPException(404, "Item not found")

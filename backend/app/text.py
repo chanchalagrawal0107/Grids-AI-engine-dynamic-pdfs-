@@ -45,6 +45,22 @@ def repair_pdf_arabic(line: str) -> str:
     return line
 
 
+_ARTICLE_EN = re.compile(r"^\s*(?:Article|Art\.)\s+(\d+)\b\s*[-–—:.)]*\s*(.*)$", re.I | re.S)
+_ARTICLE_AR = re.compile(r"^\s*(?:ال)?مادة\s*\(?\s*([0-9٠-٩]+)\s*\)?\s*[-–—:.]*\s*(.*)$", re.S)
+
+
+def article_heading(text: str) -> tuple[int, str, str] | None:
+    """(number, label, title) when text opens a legal article: "Article 5 – Overtime", "المادة (13) مكافأة ..." (Recording 3)."""
+    m = _ARTICLE_EN.match(text)
+    if m:
+        return int(m.group(1)), f"Article {m.group(1)}", m.group(2).strip()
+    m = _ARTICLE_AR.match(strip_tashkeel(text))
+    if m:
+        n = int(m.group(1).translate(str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))
+        return n, f"المادة {n}", m.group(2).strip()
+    return None
+
+
 def for_llm(text: str) -> str:
     """Model input form: diacritics removed (qwen3 misreads diacritised Arabic, README §M.3), whitespace collapsed."""
     return re.sub(r"[ \t]+", " ", strip_tashkeel(text)).strip()

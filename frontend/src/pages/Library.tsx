@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { ApiError, listDocuments, uploadDocument, type DocSummary } from "../api";
+import { listDocuments, type DocSummary } from "../api";
+import UploadDialog from "../components/UploadDialog";
 import { useI18n, type MsgKey } from "../i18n";
 
 // Recording 1: grade -> semester -> books. A book's "part" maps to the semester it is taught in.
@@ -7,7 +8,6 @@ export default function Library() {
   const { t } = useI18n();
   const [docs, setDocs] = useState<DocSummary[] | null>(null);
   const [grade, setGrade] = useState<number | "none" | null>(null);
-  const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const input = useRef<HTMLInputElement>(null);
 
@@ -22,20 +22,11 @@ export default function Library() {
     };
   }, [docs?.some((d) => d.status === "processing")]);
 
-  async function onFile(file: File | undefined) {
-    if (!file) return;
-    setBusy(true);
+  const [pending, setPending] = useState<File | null>(null);  // chosen file: estimate and options before upload (Recording 3)
+  function onFile(file: File | undefined) {
     setMessage("");
-    try {
-      const r = await uploadDocument(file);
-      if (r.duplicate) setMessage(t("duplicate"));
-      location.hash = r.duplicate ? `#/books/${r.document.id}` : `#/books/${r.document.id}/replay`;
-    } catch (e) {
-      setMessage(e instanceof ApiError ? e.message : String(e));
-    } finally {
-      setBusy(false);
-      if (input.current) input.current.value = "";
-    }
+    if (file) setPending(file);
+    if (input.current) input.current.value = "";
   }
 
   if (!docs) return <p>{t("loading")}</p>;
@@ -58,11 +49,12 @@ export default function Library() {
           {current !== null && <span className="muted"> · {t("chooseSemester")}</span>}
         </h1>
         <label className="btn primary">
-          {busy ? t("uploading") : t("upload")}
-          <input ref={input} type="file" accept="application/pdf,.pdf" hidden disabled={busy} onChange={(e) => onFile(e.target.files?.[0])} />
+          {t("upload")}
+          <input ref={input} type="file" accept="application/pdf,.pdf" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         </label>
       </div>
       {message && <p className="card notice">{message}</p>}
+      {pending && <UploadDialog file={pending} onClose={() => setPending(null)} />}
 
       {grades.length > 1 && (
         <nav className="chips" aria-label={t("grade")}>

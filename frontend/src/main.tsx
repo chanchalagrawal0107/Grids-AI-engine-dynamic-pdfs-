@@ -6,6 +6,7 @@ import "./tokens.css";
 import "./reader.css";
 import "./studio.css";
 import "./knowledge.css";
+import "./matn.css";
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

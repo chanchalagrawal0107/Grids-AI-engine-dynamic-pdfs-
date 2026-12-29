@@ -59,6 +59,9 @@ class PageData:
 # ----------------------------------------------------------------------------- line reconstruction
 
 
+_MIRRORED = re.compile(r"^([)\]}])(.+)([(\[{])$")
+
+
 def _cls(text: str) -> str:
     """Strong direction of a word: R (Arabic), L (Latin/digits) or N (punctuation only)."""
     if _AR.search(text):
@@ -115,7 +118,9 @@ def visual_to_logical(chars: list[tuple[str, float, float, float]], rtl: bool | 
 
     if rtl is None:  # digits are weak in bidi: only letters vote on the line direction
         rtl = sum(_cls(t) == "R" for t in texts) > sum(bool(re.search("[A-Za-z]", t)) for t in texts)
-    if rtl:  # punctuation hugging an LTR word ("1." list markers) sits on the RTL side visually: flip it back
+    if rtl:  # brackets around an LTR run are drawn mirrored (")12(" for "(12)"); punctuation hugging an LTR word ("1." list markers)
+        # sits on the RTL side visually: flip both back
+        texts = [_MIRRORED.sub(lambda m: "([{"[")]}".index(m.group(1))] + m.group(2) + ")]}"["([{".index(m.group(3))], t) if _cls(t) == "L" else t for t in texts]
         texts = [re.sub(r"^([^\w(\[]+)(.+)$", r"\2\1", t) if _cls(t) == "L" else t for t in texts]
     seq = texts[::-1] if rtl else texts
     opp, own = ("L", "R") if rtl else ("R", "L")

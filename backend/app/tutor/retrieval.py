@@ -70,7 +70,7 @@ def hybrid_search(conn, tenant_id: str, document_id: str, question: str, qvec: l
     if not fused:
         return {"chunks": [], "relevant": False, "max_cos": max(cos.values()) if cos else None, "mode": "hybrid" if vec else "keyword"}
     rows = {r["id"]: r for r in conn.execute(
-        f"SELECT c.id, c.page_no, p.label, c.heading, c.text, c.bbox, l.title AS lesson FROM chunks c "
+        f"SELECT c.id, c.page_no, p.label, c.heading, c.text, c.bbox, c.article, l.title AS lesson FROM chunks c "
         f"JOIN pages p ON p.document_id = c.document_id AND p.page_no = c.page_no LEFT JOIN lessons l ON l.id = c.lesson_id "
         f"WHERE c.id IN ({','.join('?' * len(fused))})", list(fused))}
     if page is not None:  # questions asked from a page lean towards that page and its neighbour
@@ -81,7 +81,7 @@ def hybrid_search(conn, tenant_id: str, document_id: str, question: str, qvec: l
     max_cos = max(cos.values()) if cos else None
     relevant = (max_cos >= RELEVANT_COS) if cos else bool(kw)
     return {
-        "chunks": [{"chunk_id": c, "page": rows[c]["page_no"], "label": rows[c]["label"], "lesson": rows[c]["lesson"], "heading": rows[c]["heading"],
+        "chunks": [{"chunk_id": c, "page": rows[c]["page_no"], "label": rows[c]["label"], "lesson": rows[c]["lesson"], "heading": rows[c]["heading"], "article": rows[c]["article"],
                     "text": rows[c]["text"], "bbox": json.loads(rows[c]["bbox"]), "cos": round(cos[c], 3) if c in cos else None,
                     "keyword_rank": kw.index(c) + 1 if c in kw else None, "score": round(fused[c], 4)} for c in top],
         "relevant": relevant, "max_cos": round(max_cos, 3) if max_cos is not None else None, "mode": "hybrid" if cos else "keyword",

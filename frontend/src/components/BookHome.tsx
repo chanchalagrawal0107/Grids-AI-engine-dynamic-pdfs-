@@ -74,7 +74,7 @@ export default function BookHome({ doc }: { doc: DocDetail }) {
         <nav className="outputs-menu" aria-label={t("outputs")}>
           <a className="output-tile o-explain" href={`#/books/${doc.id}/explain`}>
             <b>📖 {t("explanation")}</b>
-            <span>{t("chaptersN", { n: k.counts.chapters })} · {t("sectionsN", { n: k.counts.sections })}</span>
+            <span>{t("chaptersN", { n: k.counts.chapters })} · {t("sectionsN", { n: k.counts.sections })}{k.counts.explainers ? ` · ${t("explainersN", { n: k.counts.explainers })}` : ""}</span>
           </a>
           <button className="output-tile o-watch" onClick={() => document.getElementById("studio")?.scrollIntoView({ behavior: "smooth" })}>
             <b>🎬 {t("watchListen")}</b>
@@ -90,6 +90,10 @@ export default function BookHome({ doc }: { doc: DocDetail }) {
           <a className="output-tile o-practice" href={`#/books/${doc.id}/practice`}>
             <b>✏️ {t("practice")}</b>
             <span>{t("questionsN", { n: k.counts.questions })}</span>
+          </a>
+          <a className="output-tile o-files" href={`#/books/${doc.id}/files`}>
+            <b>🗂 {t("files")}</b>
+            <span>{t("filesShort")}</span>
           </a>
           <a className="output-tile o-review" href={`#/books/${doc.id}/review`}>
             <b>✔ {t("review")}</b>

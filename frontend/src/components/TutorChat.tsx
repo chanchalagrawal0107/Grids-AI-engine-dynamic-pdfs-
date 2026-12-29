@@ -74,7 +74,7 @@ export default function TutorChat({ docId, page, speech, onCite, onClose, initia
                 {m.citations.length > 0 && (
                   <div className="cites">
                     {m.citations.map((c) => (
-                      <button key={c.n} className="cite" onClick={() => onCite(c)} title={c.lesson ?? ""}>📖 {t("pageN", { n: c.label })}</button>
+                      <button key={c.n} className="cite" onClick={() => onCite(c)} title={c.lesson ?? ""}>📖 {c.article ? `${c.article} · ` : ""}{t("pageN", { n: c.label })}</button>
                     ))}
                   </div>
                 )}

@@ -11,7 +11,7 @@ from ..gateway.api import policy_of
 from ..gateway.schemas import EmbedRequest, ErrorCategory as C, GatewayError, GenerateRequest
 from ..jobs import JobContext, JobFailed
 from ..learning import steps as L
-from ..text import script_lang, search_norm
+from ..text import article_heading, script_lang, search_norm
 from . import understand as U
 from .extract import extract_document
 
@@ -63,16 +63,26 @@ def make_ingest_handler(state):
                 _segment(ctx, conn, doc, ask)
             with ctx.step("index"):
                 _index(ctx, conn, doc, embed)
+            outputs = json.loads(doc["options"]).get("outputs", ["activities"])
             with ctx.step("cut"):
-                L.cut(ctx, conn, doc, src, storage)
+                if "activities" in outputs or conn.execute("SELECT 1 FROM sections WHERE document_id = ?", (doc["id"],)).fetchone():
+                    L.cut(ctx, conn, doc, src, storage)
+                else:
+                    ctx.emit("step_skipped", {"reason": "not selected"})
             with ctx.step("create"):
-                L.create(ctx, conn, doc, ask, _is_fatal, _fatal)
+                if "activities" in outputs or conn.execute("SELECT 1 FROM sections WHERE document_id = ?", (doc["id"],)).fetchone():
+                    L.create(ctx, conn, doc, ask, _is_fatal, _fatal)
+                else:
+                    ctx.emit("step_skipped", {"reason": "not selected"})
 
             flagged = conn.execute("SELECT COUNT(*) FROM pages WHERE document_id = ? AND flags != '[]'", (doc["id"],)).fetchone()[0]
             status = "needs_review" if flagged else "ready"
             with conn:
                 conn.execute("UPDATE documents SET status = ?, updated_at = CURRENT_TIMESTAMP WHERE id = ?", (status, doc["id"]))
             ctx.emit("document_ready", {"status": status, "flagged_pages": flagged}, step="create")
+            queued = queue_outputs(state, conn, doc, outputs)
+            if queued:
+                ctx.emit("outputs_queued", {"outputs": queued}, step="create")
         except Exception:
             with conn:
                 conn.execute("UPDATE documents SET status = 'failed', updated_at = CURRENT_TIMESTAMP WHERE id = ?", (ctx.document_id,))
@@ -81,6 +91,28 @@ def make_ingest_handler(state):
             conn.close()
 
     return handler
+
+
+def queue_outputs(state, conn, doc, outputs: list[str]) -> list[str]:
+    """Queue the outputs chosen at upload once the document is understood. Idempotent: existing items are not redone."""
+    from ..studio.pipeline import ensure_media
+
+    queued = []
+    if "knowledge" in outputs and not conn.execute("SELECT 1 FROM jobs WHERE document_id = ? AND kind = 'knowledge'", (doc["id"],)).fetchone():
+        state.jobs.submit(state.jobs.create(conn, doc["tenant_id"], "knowledge", doc["id"]))
+        queued.append("knowledge")
+    targets = []
+    if "book_video" in outputs:
+        targets.append(("book_video", None, (1, doc["page_count"])))
+    if "dialogues" in outputs:
+        targets.append(("dialogue", None, (1, doc["page_count"])))
+        targets += [("dialogue", u["id"], (u["start_page"], u["end_page"])) for u in conn.execute("SELECT * FROM units WHERE document_id = ? ORDER BY ord", (doc["id"],))]
+    if "lesson_videos" in outputs:
+        targets += [("lesson_video", l["id"], (l["start_page"], l["end_page"])) for l in conn.execute("SELECT * FROM lessons WHERE document_id = ? ORDER BY start_page", (doc["id"],))]
+    for kind, scope_id, rng in targets:
+        ensure_media(state, conn, doc["tenant_id"], doc["id"], kind, scope_id, rng)
+    queued += sorted({o for o in outputs if o in ("book_video", "dialogues", "lesson_videos")})
+    return queued
 
 
 # ----------------------------------------------------------------------------- steps
@@ -230,7 +262,7 @@ def _segment(ctx, conn, doc, ask) -> None:
         meta = {**meta, "source": "fallback_single_unit"}
 
     page_types = {r[0]: r[1] for r in conn.execute("SELECT page_no, page_type FROM pages WHERE document_id = ?", (doc["id"],)) if r[1]}
-    units = U.resolve_ranges(outline, headings, doc["page_count"], page_types)
+    units = U.resolve_ranges(U.promote_chapters(outline), headings, doc["page_count"], page_types)
     with conn:
         conn.execute("DELETE FROM units WHERE document_id = ?", (doc["id"],))  # lessons cascade
         for ui, u in enumerate(units):
@@ -280,7 +312,7 @@ def _build_chunks(ctx, conn, doc) -> None:
     chunks: list[tuple] = []
     buf: list[str] = []
     boxes: list[list[float]] = []
-    heading, page_no = "", None
+    heading, page_no, article = "", None, None
 
     def flush():
         if buf:
@@ -289,7 +321,7 @@ def _build_chunks(ctx, conn, doc) -> None:
             x0, y0 = min(b[0] for b in boxes), min(b[1] for b in boxes)
             x1, y1 = max(b[2] for b in boxes), max(b[3] for b in boxes)
             chunks.append((doc["id"], doc["tenant_id"], page_no, lesson["id"] if lesson else None, len(chunks), heading, text,
-                           search_norm(f"{heading} {text}"), json.dumps([x0, y0, x1, y1])))
+                           search_norm(f"{heading} {text}"), json.dumps([x0, y0, x1, y1]), article))
         buf.clear()
         boxes.clear()
 
@@ -302,10 +334,15 @@ def _build_chunks(ctx, conn, doc) -> None:
             text = f"[Figure] {text}" if text else ""
         if not text:
             continue
+        opens = article_heading(text)  # legal structure: "Article 5", "المادة (13)" (Recording 3)
         if r["kind"] == "heading":
             flush()
             heading = text if r["level"] <= 2 or not heading else f"{heading.split(' › ')[0]} › {text}"
+            article = opens[1] if opens else None if r["level"] <= 2 else article
             continue
+        if opens and opens[1] != article:  # an article that starts inside a paragraph run
+            flush()
+            article = opens[1]
         if sum(map(len, buf)) + len(text) > CHUNK_CHARS:
             flush()
         buf.append(text)
@@ -313,8 +350,26 @@ def _build_chunks(ctx, conn, doc) -> None:
     flush()
     with conn:
         conn.execute("DELETE FROM chunks WHERE document_id = ?", (doc["id"],))
-        conn.executemany("INSERT INTO chunks (document_id, tenant_id, page_no, lesson_id, ord, heading, text, text_norm, bbox) VALUES (?,?,?,?,?,?,?,?,?)", chunks)
+        conn.executemany("INSERT INTO chunks (document_id, tenant_id, page_no, lesson_id, ord, heading, text, text_norm, bbox, article) VALUES (?,?,?,?,?,?,?,?,?,?)", chunks)
     ctx.emit("indexed", {"chunks": len(chunks)})
+
+
+def articles(conn, document_id: str, start: int = 1, end: int = 10**6) -> list[dict]:
+    """Legal articles in reading order ("Article 5", "المادة 13") with title, page and their own text (until the next article or chapter)."""
+    out, seen, cur = [], set(), None
+    for b in conn.execute("SELECT b.page_no, p.label, b.kind, b.level, b.text FROM blocks b JOIN pages p ON p.document_id = b.document_id AND p.page_no = b.page_no "
+                          "WHERE b.document_id = ? AND b.page_no BETWEEN ? AND ? ORDER BY b.page_no, b.ord", (document_id, start, end)):
+        found = article_heading(b["text"]) if b["kind"] in ("heading", "paragraph") else None
+        if found and found[1] not in seen and (b["kind"] == "heading" or len(b["text"]) < 400):
+            seen.add(found[1])
+            cur = {"number": found[0], "label": found[1], "title": found[2][:120] if b["kind"] == "heading" else "", "page": b["page_no"],
+                   "page_label": b["label"], "text": "" if b["kind"] == "heading" else b["text"]}
+            out.append(cur)
+        elif b["kind"] == "heading" and (b["level"] or 9) <= 2:
+            cur = None  # a chapter heading ends the article
+        elif cur is not None:
+            cur["text"] = f"{cur['text']}\n{b['text']}".strip()
+    return out
 
 
 def search(conn, tenant_id: str, document_id: str, query: str, limit: int = 10) -> list[dict]:

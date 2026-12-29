@@ -57,6 +57,8 @@ export type DocSummary = {
   flagged_pages: number;
   cover_url: string;
   job: { id: string; status: string } | null;
+  audience: "child" | "student" | "general" | "professional";
+  outputs: string[];
 };
 
 export type PageInfo = {
@@ -159,7 +161,7 @@ export function learnerId(): string {
 
 // ---------------------------------------------------------------- tutor (Phase 5)
 
-export type Citation = { n: number; chunk_id: number; page: number; label: string; lesson: string | null };
+export type Citation = { n: number; chunk_id: number; page: number; label: string; lesson: string | null; article?: string | null };
 export type TutorMessage = { id?: number; role: "user" | "assistant"; content: string; citations: Citation[]; meta?: { refused?: boolean; unsupported?: boolean; grounded?: number } };
 export type TutorEvent =
   | { type: "sources"; sources: Citation[] }
@@ -275,7 +277,7 @@ export type UnitKnowledge = {
 export type Knowledge = {
   summary: { summary: string; tags: string[]; review: ReviewState; lang: string; generator: string } | null;
   units: UnitKnowledge[];
-  counts: { chapters: number; sections: number; ideas: number; relations: number; questions: number };
+  counts: { chapters: number; sections: number; ideas: number; relations: number; questions: number; explainers: number };
   media: Partial<Record<MediaKind, { count: number; duration_ms: number | null }>>;
   review: { unreviewed: number };
   job: { id: string; status: Job["status"]; step: string | null } | null;
@@ -316,3 +318,40 @@ export const getReview = (docId: string, status: ReviewState | "all") =>
   api<{ items: ReviewItem[]; counts: Record<ReviewState, number> }>(`/v1/documents/${docId}/review?status=${status}`);
 export const decide = (docId: string, item: Pick<ReviewItem, "type" | "id">, decision: ReviewState, note?: string) =>
   api<ReviewItem>(`/v1/documents/${docId}/review`, json({ type: item.type, id: item.id, decision, note }));
+
+// ---------------------------------------------------------------- Matn mode (Phase 8)
+
+export type Audience = "child" | "student" | "general" | "professional";
+export type OutputName = "activities" | "knowledge" | "lesson_videos" | "book_video" | "dialogues";
+export type EstimateItem = { output: "understand" | OutputName; model_calls: number; input_tokens: number; output_tokens: number; tts_chars: number; minutes: number; cost_usd: number | null; required: boolean };
+export type Estimate = { pages: number; chars: number; lang: string; chapters_estimated: number; lessons_estimated: number; priced: boolean; currency: string;
+  models: { chat: string | null; speech: string | null; embeddings: string | null }; items: EstimateItem[] };
+export type ArticleRef = { number: number; label: string; title: string; page: number; page_label: string };
+export type Tree = { num: number } | { var: string } | { op: string; args: Tree[] };
+export type Explainer = {
+  id: string; unit_id: string; lang: string; kind: "calculator" | "rule_check" | "comparison" | "decision"; title: string; review: string;
+  citation: { article: string | null; article_title: string | null; page: number; page_label: string };
+  inputs?: { name: string; label: string; unit: string; min: number; max: number; default: number }[];
+  formula?: string; tree?: Tree; result_label?: string; result_unit?: string;
+  rules?: { when: string; tree: Tree; message: string }[]; ok_message?: string;
+  columns?: string[]; rows?: string[][];
+  start?: string; nodes?: { id: string; question: string; yes: string; no: string; outcome: string }[];
+};
+export type ExportFile = { name: string; label: string; url: string; media_id?: string; kind?: string };
+
+export function estimateDocument(file: File) {
+  const body = new FormData();
+  body.append("file", file);
+  return api<Estimate>("/v1/documents/estimate", { method: "POST", body });
+}
+export function uploadWithOptions(file: File, audience: Audience, outputs: OutputName[]) {
+  const body = new FormData();
+  body.append("file", file);
+  body.append("audience", audience);
+  body.append("outputs", outputs.length ? outputs.join(",") : "none");
+  return api<{ duplicate: boolean; document: DocSummary }>("/v1/documents", { method: "POST", body });
+}
+export const getArticles = (docId: string) => api<{ articles: ArticleRef[] }>(`/v1/documents/${docId}/articles`).then((r) => r.articles);
+export const getExplainers = (docId: string, unit?: string) =>
+  api<{ explainers: Explainer[] }>(`/v1/documents/${docId}/knowledge/explainers${unit ? `?unit=${unit}` : ""}`).then((r) => r.explainers);
+export const listExports = (docId: string) => api<{ files: ExportFile[] }>(`/v1/documents/${docId}/exports`).then((r) => r.files);

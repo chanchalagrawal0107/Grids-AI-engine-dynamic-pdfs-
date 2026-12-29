@@ -93,7 +93,7 @@ def book(app, client, tenant):
 def test_knowledge_outputs_are_verified_and_cited(app, client, fake, book):
     doc_id, h, job_id = book
     job = client.get(f"/v1/jobs/{job_id}", headers=h).json()
-    assert job["status"] == "succeeded" and [s["key"] for s in job["steps"]] == ["summary", "explain", "map", "practice"]
+    assert job["status"] == "succeeded" and [s["key"] for s in job["steps"]] == ["summary", "explain", "map", "explainers", "practice"]
     o = client.get(f"/v1/documents/{doc_id}/knowledge", headers=h).json()
     assert "Unicorns" not in o["summary"]["summary"] and "zebracorn" not in o["summary"]["tags"]
     assert o["counts"]["chapters"] == 3 and o["counts"]["sections"] == 9  # 3 supported sections per chapter; the myth is dropped

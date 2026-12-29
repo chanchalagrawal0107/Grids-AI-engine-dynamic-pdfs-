@@ -1,0 +1,56 @@
+/* Phase 8, Matn mode (Recording 3): upload with estimate, flip-book with inserted pages, explainers, files. */
+.upload-dialog { max-width: 720px; width: 100%; }
+.upload-dialog h3 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+.estimate-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 0.35rem; }
+.estimate-list li { display: grid; grid-template-columns: 1fr auto 5rem 6rem; gap: 0.6rem; align-items: center; border-bottom: 1px solid var(--line); padding: 0.3rem 0; }
+.estimate-list label { display: flex; gap: 0.5rem; align-items: center; }
+.estimate-total { font-size: 1.1rem; margin: 0.8rem 0 0.2rem; }
+@media (max-width: 640px) { .estimate-list li { grid-template-columns: 1fr auto; } }
+
+.flipbook { display: grid; gap: 0.6rem; }
+.flip-bar { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
+.flip-body { display: grid; grid-template-columns: auto 1fr auto; gap: 0.8rem; align-items: start; }
+.flip-index { max-height: 75vh; overflow: auto; width: 260px; padding: 0.8rem; }
+.flip-index ol, .flip-index ul { padding-inline-start: 1.1rem; margin: 0.2rem 0 0.8rem; }
+.linklike { all: unset; cursor: pointer; color: var(--red); }
+.linklike:focus-visible { outline: 3px solid var(--yellow); }
+.flip-stage { perspective: 1600px; display: flex; justify-content: center; grid-column: 2; }
+.flip-leaf { background: var(--surface); border: 2px solid var(--ink); border-radius: 6px 18px 18px 6px; box-shadow: var(--shadow); width: min(820px, 100%);
+  min-height: 70vh; padding: 1.4rem; overflow: auto; animation: turn 0.45s ease-out; transform-origin: left center; }
+[dir="rtl"] .flip-leaf { transform-origin: right center; border-radius: 18px 6px 6px 18px; }
+@keyframes turn { from { transform: rotateY(-35deg); opacity: 0.4; } }
+.leaf-page { padding: 0.4rem; text-align: center; }
+.flip-page { max-width: none; display: block; margin: auto; }
+.large-text { white-space: pre-line; line-height: 1.9; text-align: start; }
+.leaf-center { display: grid; gap: 0.8rem; justify-items: center; text-align: center; padding-top: 2rem; }
+.leaf-center.opener { justify-items: start; text-align: start; }
+.leaf-opener, .leaf-quiz, .leaf-map, .leaf-end, .leaf-contents, .leaf-cover { background: linear-gradient(var(--surface), var(--bg)); }
+.leaf-explainer { background: var(--quiz-bg); }
+.toc li { margin: 0.3rem 0; }
+.quiz-leaf { margin: 1rem 0; }
+.quiz-leaf .options { display: grid; gap: 0.4rem; margin: 0.4rem 0; }
+.chapter-edge { display: flex; flex-direction: column; gap: 0.3rem; position: sticky; top: 1rem; }
+.edge-tab { width: 2.2rem; height: 2.6rem; border: 2px solid var(--ink); border-inline-start: none; border-radius: 0 10px 10px 0; font-weight: 700; cursor: pointer; }
+[dir="rtl"] .edge-tab { border-radius: 10px 0 0 10px; }
+.edge-tab.tone-0 { background: var(--video-bg); } .edge-tab.tone-1 { background: var(--listen-bg); } .edge-tab.tone-2 { background: var(--game-bg); }
+.edge-tab.tone-3 { background: var(--quiz-bg); } .edge-tab.tone-4 { background: var(--dialogue-bg); }
+.edge-tab.on { transform: translateX(4px); box-shadow: var(--shadow); }
+.flip-controls { display: flex; gap: 0.6rem; align-items: center; }
+@media (max-width: 760px) { .flip-body { grid-template-columns: 1fr; } .flip-index { width: auto; } .chapter-edge { flex-direction: row; position: static; } .flip-stage { grid-column: 1; } }
+
+.explainer { margin: 1rem 0; padding: 1rem 1.2rem; }
+.explainer h3 { margin: 0.2rem 0 0.6rem; }
+.ex-input { display: grid; grid-template-columns: minmax(8rem, 1fr) 2fr 5rem auto; gap: 0.5rem; align-items: center; margin: 0.3rem 0; }
+.ex-input input[type="number"] { border: 2px solid var(--line); border-radius: 8px; padding: 0.15rem 0.4rem; }
+.ex-result { font-size: 1.2rem; }
+.ex-rules { list-style: none; padding: 0; }
+.ex-rules .warn { color: var(--red); font-weight: 600; }
+.ex-rules .ok { color: var(--green); font-weight: 600; }
+.ex-table { border-collapse: collapse; margin: 0.4rem 0; }
+.ex-table th, .ex-table td { border: 1px solid var(--ink-muted); padding: 0.3rem 0.7rem; }
+.ex-table th { background: var(--listen-bg); }
+.o-files { background: var(--surface); }
+
+.file-list { list-style: none; padding: 0; display: grid; gap: 0.5rem; }
+.file-list li { display: flex; gap: 0.8rem; align-items: center; padding: 0.6rem 1rem; }
+.file-icon { font-size: 1.4rem; }
